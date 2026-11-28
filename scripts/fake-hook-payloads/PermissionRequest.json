@@ -1,0 +1,1 @@
+{"session_id":"__SID__","cwd":"__CWD__","hook_event_name":"PermissionRequest","transcript_path":"/dev/null","tool_name":"Bash","tool_input":{"command":"FAKE-COMMAND-MUST-NOT-LEAK"}}

@@ -1,0 +1,20 @@
+{
+  "export_schema": "switchstation.oss-export/1",
+  "rail_source_commit": "f1123d424810eb15feea72ec3777a27bf380dd4d",
+  "kit_source_commit": "3f57f9b4246746b2912dd42da947183778a76525",
+  "exporter_version": "1.2.0",
+  "local_protocol": {
+    "current": 2,
+    "minimum": 1,
+    "capabilities": [
+      "attention.session.v1",
+      "project.registry.v1",
+      "mission.badge.v1",
+      "control.session.v1",
+      "hub.v1"
+    ]
+  },
+  "exported_at": "2026-11-28T03:42:46Z",
+  "source_manifest_sha256": "e3c1a8c7370680e0a3e7798984ff61e1306db90bd54f1b569ba616428f84be4a",
+  "tree_sha256": "3975f81140c5a534431f61944d15623cb6f5a6af3121917ad8d8500320b3ea28"
+}

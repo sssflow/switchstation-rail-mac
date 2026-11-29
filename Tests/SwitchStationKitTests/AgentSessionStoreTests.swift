@@ -29,6 +29,23 @@ private func sample() -> (AgentSessionRegistry, SwitchStationSessionID, UUID) {
         #expect(back.runtime.isEmpty)
     }
 
+    /// A provider this build does not know (a newer Rail adapter, ADR-077) reads as `other`; the registry and
+    /// its ids survive instead of the file being treated as corrupt.
+    @Test func unknownProviderReadsAsOther() throws {
+        let url = storeURL()
+        let (r, id, _) = sample()
+        try AgentSessionStore.Writer.acquire(url).save(r)
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(text.contains("\"claude\""))
+        try text.replacingOccurrences(of: "\"claude\"", with: "\"gemini\"").write(to: url, atomically: true, encoding: .utf8)
+        let (back, outcome) = try AgentSessionStore.read(url)
+        #expect(outcome == .loaded)
+        #expect(back.records.count == r.records.count)
+        #expect(back.records[id]?.provider == .other)
+        let wire = try JSONDecoder().decode([AgentSessionProvider].self, from: Data(#"["codex","gemini"]"#.utf8))
+        #expect(wire == [.codex, .other])
+    }
+
     @Test func filePermissionsAndPrivacy() throws {
         let url = storeURL()
         let w = try AgentSessionStore.Writer.acquire(url)

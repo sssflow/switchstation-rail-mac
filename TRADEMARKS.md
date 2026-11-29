@@ -13,6 +13,7 @@ license says the same).
   - `Resources/MenuBarIcon.png`
   - `Resources/MenuBarIcon@2x.png`
   - `Resources/FamilyRemote.png`
+  - `docs/images/logo.png`
 
 ## Building it yourself
 

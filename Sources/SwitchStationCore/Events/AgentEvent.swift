@@ -11,17 +11,21 @@ public enum AgentEventType: String, Codable, Sendable, CaseIterable {
     /// A tool finished; ends a pending `inputRequested` (ADR-006, SPIKE-06).
     case toolCompleted
 
-    /// Provider hook event name → normalized type. Same names for Claude Code and Codex.
+    /// Hook event names of Claude Code and Codex (the same for both) → normalized type. Other providers bring
+    /// their own table (`ProviderAdapter.hookEvents`, ADR-077).
+    public static let lifecycleHookEvents: [String: AgentEventType] = [
+        "SessionStart": .sessionStart,
+        "UserPromptSubmit": .promptSubmitted,
+        "Stop": .stop,
+        "SessionEnd": .sessionEnd,
+        "PermissionRequest": .inputRequested,
+        "PostToolUse": .toolCompleted,
+    ]
+
+    /// Claude Code / Codex hook event name → normalized type.
     public init?(hookEventName: String) {
-        switch hookEventName {
-        case "SessionStart": self = .sessionStart
-        case "UserPromptSubmit": self = .promptSubmitted
-        case "Stop": self = .stop
-        case "SessionEnd": self = .sessionEnd
-        case "PermissionRequest": self = .inputRequested
-        case "PostToolUse": self = .toolCompleted
-        default: return nil
-        }
+        guard let type = Self.lifecycleHookEvents[hookEventName] else { return nil }
+        self = type
     }
 
     /// Events at which the focused host window is captured (Tech Spec §9).
@@ -31,7 +35,7 @@ public enum AgentEventType: String, Codable, Sendable, CaseIterable {
 }
 
 public struct AgentEvent: Sendable, Equatable {
-    public let provider: AgentProvider
+    public let provider: ProviderID
     public let eventType: AgentEventType
     public let sessionId: String
     public let cwd: String?
@@ -58,7 +62,7 @@ public struct AgentEvent: Sendable, Equatable {
 
     public static let startSources: Set<String> = ["startup", "resume", "clear", "compact"]
 
-    public init(provider: AgentProvider, eventType: AgentEventType, sessionId: String,
+    public init(provider: ProviderID, eventType: AgentEventType, sessionId: String,
                 cwd: String?, projectDir: String? = nil, backgroundTasks: Int? = nil, timestamp: Date,
                 timestampMs: Int64? = nil, processAncestry: [Int32] = [], inputKey: String? = nil,
                 startSource: String? = nil, terminalID: UUID? = nil) {

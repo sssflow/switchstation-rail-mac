@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in SwitchStation Rail does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please do not paste prompts, transcripts, file contents or
+        real project paths. A made-up example is enough. For a security problem, email
+        switchstation@sssflow.com instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start Claude Code in a terminal
+        2. ...
+    validations:
+      required: false
+  - type: input
+    id: rail-version
+    attributes:
+      label: Rail version
+      description: Settings > About (for example 1.0.0, Official build or Community build)
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: "macOS 15.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      multiple: true
+      options:
+        - Claude Code
+        - Codex CLI
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: App the agent runs in
+      placeholder: "Terminal, iTerm2, Ghostty, Warp, VS Code, Cursor, Antigravity, ..."
+    validations:
+      required: false
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines (optional)
+      description: |
+        From ~/Library/Logs/SwitchStation/switchstation.log. Release builds already hide working folders, but
+        please check the lines before you paste them.
+      render: text
+    validations:
+      required: false

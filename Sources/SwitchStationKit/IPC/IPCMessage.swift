@@ -230,6 +230,9 @@ public enum TerminalToCore: Codable, Hashable, Sendable {
     /// Local Protocol v2 (ADR-073, Batch 122): sent after `hello` and when the Rail's handshake arrives. A Rail before
     /// v2 rejects it as malformed and stays on protocol 1.
     case handshake(LocalProtocol.Handshake)
+    /// ADR-085 (`app.update.v1` only): what Workspace knows about a newer Rail - nil when the installed Rail is current.
+    /// The Rail never goes online; this is how it learns about updates (U05 §4upd).
+    case railUpdate(RailUpdateStatus?)
     // ADR-071 / ADR-074: no commerce over IPC (`activity`, `upgrade`, `commerceChanged` removed in Batch 121b).
     // Workspace owns license, trial, offers and checkout; the Rail is never told what the user bought.
 }
@@ -262,6 +265,34 @@ public enum CoreToTerminal: Codable, Hashable, Sendable {
     /// Local Protocol v2 (ADR-073, Batch 122): the Rail's handshake, sent when it sees Workspace (start, `hello`,
     /// Workspace's handshake). A Workspace before v2 rejects it and stays on protocol 1.
     case handshake(LocalProtocol.Handshake)
+    /// ADR-085 (`app.update.v1` only): the user chose Update Rail; Workspace downloads, verifies and installs the offer
+    /// it last sent, then the Rail is quit and reopened.
+    case installRailUpdate(version: String)
+}
+
+/// A newer Rail found by Workspace (ADR-085, Batch 136). Version strings only - no URLs reach the Rail.
+public struct RailUpdateStatus: Codable, Hashable, Sendable {
+    public enum Phase: String, Codable, Sendable {
+        /// Newer version found; the Rail shows the dot, the menu item and the ABOUT row (`NL1ta`, `Ig3yz`).
+        case available
+        /// Workspace is downloading / verifying / installing (`P486ld` "Updating Rail…").
+        case installing
+        /// The last install failed; `message` says why in one short sentence.
+        case failed
+    }
+
+    public var version: String
+    public var phase: Phase
+    /// The running Rail is below `releases.minimum_version` (rail-stable): the banner on the expanded rail.
+    public var required: Bool
+    public var message: String?
+
+    public init(version: String, phase: Phase = .available, required: Bool = false, message: String? = nil) {
+        self.version = String(version.prefix(32))
+        self.phase = phase
+        self.required = required
+        self.message = message.map { String($0.prefix(200)) }
+    }
 }
 
 /// The Rail as seen by SwitchStation Workspace (T-UX-04): whether it is on and how wide it is collapsed.

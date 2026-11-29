@@ -208,3 +208,18 @@ struct IPCTests {
 private extension Result {
     var isSuccess: Bool { if case .success = self { true } else { false } }
 }
+
+/// ADR-085: the update messages round-trip and stay small.
+@Suite struct RailUpdateIPCTests {
+    @Test func roundTrip() throws {
+        let status = RailUpdateStatus(version: "1.0.2", phase: .installing, required: true, message: String(repeating: "x", count: 500))
+        #expect(status.message?.count == 200)
+        for message in [TerminalToCore.railUpdate(status), .railUpdate(nil)] {
+            let data = try JSONEncoder().encode(IPCEnvelope(message))
+            #expect(try JSONDecoder().decode(IPCEnvelope<TerminalToCore>.self, from: data).message == message)
+        }
+        let ask = CoreToTerminal.installRailUpdate(version: "1.0.2")
+        #expect(try JSONDecoder().decode(IPCEnvelope<CoreToTerminal>.self, from: JSONEncoder().encode(IPCEnvelope(ask))).message == ask)
+        #expect(LocalProtocol.capabilities.contains("app.update.v1"))
+    }
+}

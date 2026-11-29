@@ -4,11 +4,9 @@ import SwitchStationKit
 /// Maps what the Rail sees (hook events, its session state, liveness, Workspace columns) into AgentSession
 /// registry events (ADR-054). Pure, so the mapping is unit-tested without the app.
 public enum AgentSessionFeed {
-    public static func provider(_ p: AgentProvider) -> AgentSessionProvider {
-        switch p {
-        case .claude: .claude
-        case .codex: .codex
-        }
+    /// Providers the kit does not name travel as `other`, so an older Workspace still decodes them (ADR-077).
+    public static func provider(_ p: ProviderID) -> AgentSessionProvider {
+        AgentSessionProvider(rawValue: p.rawValue) ?? .other
     }
 
     public static func source(_ raw: String?) -> ProviderStartSource {
@@ -37,11 +35,12 @@ public enum AgentSessionFeed {
         return agent
     }
 
-    /// The packet's column hint, kept only for Claude and only when that column is open in Workspace. A process
-    /// spawned from a column (the Codex daemon, tmux, an editor) inherits `SWITCHSTATION_TERMINAL_ID` and would
-    /// otherwise pull every session it hosts into that column.
+    /// The packet's column hint, kept only when the provider runs hooks under the agent itself (not a shared daemon,
+    /// ADR-079) and only when that column is open in Workspace. A process spawned from a column (the Codex daemon,
+    /// tmux, an editor) inherits `SWITCHSTATION_TERMINAL_ID` and would otherwise pull every session it hosts into
+    /// that column.
     public static func trustedTerminal(_ e: AgentEvent, openColumns: Set<UUID>) -> UUID? {
-        guard e.provider == .claude, let tid = e.terminalID, openColumns.contains(tid) else { return nil }
+        guard !e.provider.capabilities.hooksShareDaemon, let tid = e.terminalID, openColumns.contains(tid) else { return nil }
         return tid
     }
 

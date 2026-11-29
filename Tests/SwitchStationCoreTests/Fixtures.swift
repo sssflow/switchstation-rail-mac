@@ -4,7 +4,7 @@ import Foundation
 enum Fixture {
     static let t0 = Date(timeIntervalSince1970: 1_791_162_000)
 
-    static func event(_ type: AgentEventType, _ sid: String = "s1", provider: AgentProvider = .claude,
+    static func event(_ type: AgentEventType, _ sid: String = "s1", provider: ProviderID = .claude,
                       cwd: String? = "/Users/me/code/proj", projectDir: String? = nil, bg: Int? = nil,
                       ms: Int64? = nil, key: String? = nil) -> AgentEvent {
         AgentEvent(provider: provider, eventType: type, sessionId: sid, cwd: cwd, projectDir: projectDir,
@@ -19,7 +19,7 @@ enum Fixture {
     /// Label deriver with no filesystem access (no git roots).
     static let noGit = LabelDeriver(exists: { _ in false })
 
-    static func id(_ sid: String = "s1", _ provider: AgentProvider = .claude) -> String {
+    static func id(_ sid: String = "s1", _ provider: ProviderID = .claude) -> String {
         AgentSession.makeID(provider: provider, sourceSessionId: sid)
     }
 }
@@ -28,4 +28,9 @@ enum Fixture {
 final class TestClock: @unchecked Sendable {
     var now = Fixture.t0
     func advance(_ s: TimeInterval) { now = now.addingTimeInterval(s) }
+}
+
+extension ProviderID {
+    /// Providers with the `{"hooks": {...}}` config (Claude Code, Codex): the grouped-format editor tests.
+    static var groupedHookProviders: [ProviderID] { allCases.filter { $0.adapter.hookConfig.format == .grouped } }
 }

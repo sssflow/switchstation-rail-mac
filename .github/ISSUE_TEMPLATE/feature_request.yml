@@ -1,0 +1,28 @@
+name: Feature request
+description: An idea to make SwitchStation Rail more useful.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The Rail does one job: show which agent sessions need you and take you back to them. Ideas that make
+        that job better are very welcome. For a visible change, a short description or a sketch helps a lot.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, for example how many sessions you run and where.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+    validations:
+      required: false

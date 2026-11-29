@@ -16,6 +16,8 @@ struct RailActions {
     var project: ProjectActions
     /// Hub entry clicked (T-HUB-08).
     var openHub: () -> Void = {}
+    /// ADR-080: the countdown, the expanded strip and the menu bar end Super Focus.
+    var endSuperFocus: () -> Void = {}
 }
 
 /// The Rail's Hub entry when it is shown (U06 R-HUB-D1, U08 R-HUB-E1): active while the Hub window is key.
@@ -47,6 +49,9 @@ struct ProjectActions {
     /// ADR-070 (`Udx9A`): end the project's Workspace terminals after a confirmation; leave the Rail (stay in Hub).
     var stopProject: ((Project) -> Void)? = nil
     var setInactive: ((String) -> Void)? = nil
+    /// ADR-080 SF-1: start Super Focus on the project for N minutes; end the running one.
+    var superFocus: (Project, Int) -> Void = { _, _ in }
+    var endSuperFocus: () -> Void = {}
 }
 
 /// Rail presentation state owned by `RailPanelController`.
@@ -98,6 +103,7 @@ struct RailRootView: View {
     let notifications: NotificationSettings
     let permission: NotificationPermissionService
     @ObservedObject var terminal: TerminalBridge
+    @ObservedObject var superFocus: SuperFocusController
     var actions: RailActions
     /// R-APP-012: hover reports for the Rail's own icon tooltip.
     var tooltip = RailTooltipHover()
@@ -107,13 +113,15 @@ struct RailRootView: View {
         let counts = CollapsedRailContent.fixedSlots(needsInput: store.needsInputCount,
                                                      needsFeedback: store.needsFeedbackCount,
                                                      working: store.workingCount)
+        let projects = self.projects
+        let mute = superFocusMute(projects)
         Group {
             switch (settings.displayMode, layout.expanded) {
             case (.state, false):
-                CollapsedRailView(content: counts, expand: actions.expand)
+                CollapsedRailView(content: counts, expand: actions.expand, endSuperFocus: actions.endSuperFocus)
             case (.state, true):
                 ExpandedRailView(mode: .state, accessibilityTrusted: accessibility.isTrusted, actions: actions,
-                                 layout: layout) {
+                                 layout: layout, update: terminal.update) {
                     StateSectionsList(sections: RailPresentation.visibleSections(store.sections),
                                       accessibilityTrusted: accessibility.isTrusted, actions: actions)
                 }
@@ -123,7 +131,7 @@ struct RailRootView: View {
                                 hub: hubEntry, actions: actions, layout: layout)
             case (.project, true):
                 ExpandedRailView(mode: .project, accessibilityTrusted: accessibility.isTrusted, actions: actions,
-                                 layout: layout) {
+                                 layout: layout, update: terminal.update) {
                     ProjectSectionsList(projects: projects, hub: hubEntry, accessibilityTrusted: accessibility.isTrusted,
                                         actions: actions)
                 }
@@ -136,6 +144,8 @@ struct RailRootView: View {
         .environment(\.activeFocus, focus.active)
         .environment(\.missionBadges, terminal.missionBadges)
         .environment(\.railTooltip, tooltip)
+        .environment(\.superFocusMute, mute)
+        .environmentObject(superFocus.clock)
         .fixedSize()
         // The panel is sized from this measurement of the rendered content (no off-screen copy,
         // which lagged behind state changes). Content stays pinned top-right while the panel animates.
@@ -149,6 +159,13 @@ extension RailRootView {
     var hubEntry: HubEntryState? {
         HubEntryRules.showsOnRail(workspaceInstalled: terminal.isInstalled, displayMode: settings.displayMode)
             ? HubEntryState(isActive: terminal.hubIsKey, attention: terminal.attentionCount) : nil
+    }
+
+    /// ADR-080: which project is focused and which sessions are muted, recomputed only when sessions or the focus change.
+    func superFocusMute(_ projects: [Project]) -> SuperFocusMute {
+        guard let focus = superFocus.focus else { return SuperFocusMute() }
+        let muted = projects.filter { focus.mutes(projectKey: $0.key) }.flatMap { $0.sessions.map(\.id) }
+        return SuperFocusMute(focus: focus, mutedSessionIDs: Set(muted))
     }
 
     /// Dock + expanded list (U06 / U08); empty projects drop out when "Hide inactive projects" is on (ADR-018).

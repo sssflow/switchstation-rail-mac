@@ -5,9 +5,16 @@ import SwiftUI
 struct CollapsedRailView: View {
     let content: CollapsedRailContent
     let expand: () -> Void
+    var endSuperFocus: () -> Void = {}
+    @Environment(\.superFocusMute) private var superFocus
 
     var body: some View {
         VStack(spacing: 0) {
+            // ADR-080 SF-2: countdown on top while a Super Focus runs; the counts below turn grey.
+            if let focus = superFocus.focus {
+                SuperFocusCap(focus: focus, width: RailTokens.collapsedWidth, end: endSuperFocus)
+                Rectangle().fill(RailTokens.surfaceBorder).frame(width: 16, height: 1)
+            }
             switch content {
             case .neutralHandle:
                 NeutralHandle()
@@ -17,6 +24,7 @@ struct CollapsedRailView: View {
                         Rectangle().fill(RailTokens.surfaceBorder).frame(width: 16, height: 1)
                     }
                     CountIndicator(indicator: item)
+                        .superFocusMuted(superFocus.isActive, opacity: 0.45)
                 }
             }
         }

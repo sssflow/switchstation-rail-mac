@@ -16,12 +16,12 @@ struct ChannelIsolationTests {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
     }
 
-    private func manager(_ channel: SwitchStationChannel, _ provider: AgentProvider = .claude) -> HookIntegrationManager {
+    private func manager(_ channel: SwitchStationChannel, _ provider: ProviderID = .claude) -> HookIntegrationManager {
         HookIntegrationManager(provider: provider, home: home, hookExecutable: channel == .stable ? stableExe : devExe,
                                channel: channel, now: { Fixture.t0 })
     }
 
-    private func commands(_ provider: AgentProvider = .claude) throws -> [String] {
+    private func commands(_ provider: ProviderID = .claude) throws -> [String] {
         let data = try Data(contentsOf: HookIntegrationManager.configURL(for: provider, home: home))
         let root = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         return HookConfigEditor.events.flatMap { event in
@@ -74,8 +74,8 @@ struct ChannelIsolationTests {
         #expect(!HookConfigEditor.isOwned("'\(stableExe)' --provider claude", channel: .dev))
     }
 
-    @Test(arguments: AgentProvider.allCases)
-    func devInstallLeavesTheStableHookAlone(_ provider: AgentProvider) throws {
+    @Test(arguments: ProviderID.groupedHookProviders)
+    func devInstallLeavesTheStableHookAlone(_ provider: ProviderID) throws {
         try manager(.stable, provider).install()
         let stableOnly = try commands(provider)
         try manager(.dev, provider).install()

@@ -10,6 +10,7 @@ struct ProjectDockView: View {
     let hub: HubEntryState?
     let actions: RailActions
     @ObservedObject var layout: RailLayoutModel
+    @Environment(\.superFocusMute) private var superFocus
 
     private var pinned: [Project] { projects.filter(\.pinned) }
     private var unpinned: [Project] { projects.filter { !$0.pinned } }
@@ -30,6 +31,11 @@ struct ProjectDockView: View {
                 // Fixed area: counts (expand), Hub, divider (R-HUB-D1 - owner 2026-10-26: Hub belongs with the
                 // indicators and never scrolls). Dragging here moves the Rail (ADR-011, R-HUB-D3).
                 VStack(spacing: 0) {
+                    // ADR-080 SF-2 (`jLBg2`): countdown on top while a Super Focus runs.
+                    if let focus = superFocus.focus {
+                        SuperFocusCap(focus: focus, width: RailTokens.projectDockWidth, end: actions.endSuperFocus)
+                        DockDivider()
+                    }
                     // A Button (not onTapGesture): next to the ScrollView, tap gestures did not fire in
                     // the non-activating panel (owner smoke 4c, step B).
                     Button(action: actions.expand) {
@@ -37,6 +43,7 @@ struct ProjectDockView: View {
                             if case .indicators(let items) = counts {
                                 ForEach(items, id: \.state) { item in
                                     CountIndicator(indicator: item, width: RailTokens.projectDockWidth)
+                                        .superFocusMuted(superFocus.isActive, opacity: 0.45)
                                 }
                             } else {
                                 // POL-07: no counts (hidden by the setting, or all zero) - keep a way to expand.
@@ -145,9 +152,12 @@ private struct DockIcon<G: Gesture>: View {
     let drag: G
     @EnvironmentObject private var icons: ProjectIconStore
     @Environment(\.activeFocus) private var focus
+    @Environment(\.superFocusMute) private var superFocus
     @State private var hovered = false
 
     private var isActive: Bool { project.isActive(focus) }
+    private var muted: Bool { superFocus.mutes(projectKey: project.key) }
+    private var focused: Bool { superFocus.isFocused(projectKey: project.key) }
     private var tooltip: String {
         if project.isBackground, let terminal = project.terminal {
             return "\(project.name)\nRunning in background · \(terminal.terminalCount) terminal\(terminal.terminalCount == 1 ? "" : "s")"
@@ -166,6 +176,14 @@ private struct DockIcon<G: Gesture>: View {
                     .frame(width: 40, height: 38).offset(x: 2, y: 1)
                 ActiveMarker().offset(x: 1, y: 12)
             }
+            if focused {
+                // ADR-080 SF-2 (`ng3w2`): the focused project's ring.
+                RoundedRectangle(cornerRadius: 9)
+                    .strokeBorder(RailTokens.stateWorking, lineWidth: 2)
+                    .shadow(color: RailTokens.stateWorking.opacity(0.45), radius: 5)
+                    .frame(width: 34, height: 34)
+                    .offset(x: 5, y: 3)
+            }
             ProjectIconView(source: icons.source(for: project), size: 28)
                 .offset(x: 8, y: 6)
             if let badge = project.badgeState {
@@ -173,7 +191,7 @@ private struct DockIcon<G: Gesture>: View {
                     .fill(RailTokens.stateColor(badge))
                     .overlay(Circle().stroke(RailTokens.surfaceBg, lineWidth: 2))
                     .frame(width: 10, height: 10)
-                    .workingPulse(badge)
+                    .workingPulse(muted ? nil : badge)
                     .offset(x: 29, y: 3)
             }
             if project.sessionCount >= 2 {
@@ -189,6 +207,7 @@ private struct DockIcon<G: Gesture>: View {
         }
         .frame(width: RailTokens.projectDockWidth, height: ProjectDockView.iconHeight, alignment: .topLeading)
         .opacity(isDragged ? 0.45 : stateOpacity)
+        .superFocusMuted(muted)
         .overlay(alignment: .topLeading) {
             if project.isBackground {
                 // `kFflZ`: the background mark sits bottom-left.

@@ -25,6 +25,10 @@ public final class NotificationSettings: ObservableObject {
     @Published public var waitingSpokenText: String {
         didSet { preferences.waitingSpokenText = waitingSpokenText }
     }
+    /// Settings › SUPER FOCUS (ADR-080 Am. 1).
+    @Published public var superFocusBringForward: Bool {
+        didSet { preferences.superFocusBringForward = superFocusBringForward }
+    }
 
     public init(preferences: AppPreferences) {
         self.preferences = preferences
@@ -34,6 +38,7 @@ public final class NotificationSettings: ObservableObject {
         announceOnWaiting = preferences.announceOnWaiting
         doneSpokenText = preferences.doneSpokenText
         waitingSpokenText = preferences.waitingSpokenText
+        superFocusBringForward = preferences.superFocusBringForward
     }
 
     public var channels: NotificationChannels {

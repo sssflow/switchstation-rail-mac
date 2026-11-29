@@ -13,10 +13,12 @@ This page describes what the code in this repository does. If you find a differe
 ## What the hook bridge reads
 
 Claude Code and Codex run the hook bridge, `SwitchStationHook`, on six events: SessionStart, UserPromptSubmit,
-Stop, SessionEnd, PermissionRequest and PostToolUse. Each event arrives as JSON on standard input. An event larger
-than 16 MB is ignored. The hook parses the JSON and keeps only:
+Stop, SessionEnd, PermissionRequest and PostToolUse. Antigravity runs it on three: SessionStart, PreInvocation and
+Stop. Each event arrives as JSON on standard input. An event larger than 16 MB is ignored. The hook parses the
+JSON and keeps only:
 
-- `session_id`, `cwd` (the working folder) and `hook_event_name`;
+- `session_id`, `cwd` (the working folder) and `hook_event_name` (for Antigravity: `conversationId`, `cwd` and
+  `hookEventName`);
 - on SessionStart: `source`, only when it is `startup`, `resume`, `clear` or `compact`;
 - on Stop: how many entries of `background_tasks` have the status `running` (a number from 0 to 99);
 - on PermissionRequest and PostToolUse: a one-way 16-digit hash of `tool_name` and `agent_id`, used only to match
@@ -30,7 +32,8 @@ It adds three things from its own environment:
 
 Everything else in the event, including the prompt, the agent's reply, the transcript path, tool input and tool
 output, is dropped when the hook exits. The hook writes no file. It sends one packet of at most 8 KB to the Rail's
-local socket, prints nothing and always exits with status 0.
+local socket and always exits with status 0. It prints nothing, except the empty JSON reply `{}` that
+Antigravity requires from every hook.
 
 ## What the Rail reads
 
@@ -42,7 +45,8 @@ local socket, prints nothing and always exits with status 0.
   over full-screen apps.
 - The process list: process ID, parent process ID and the short executable name (for example `codex`), to know
   which agents are still running. Never arguments or environment.
-- `~/.claude/settings.json` and `~/.codex/hooks.json`, to show whether the integration is installed.
+- `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` (Antigravity), to show
+  whether the integration is installed.
 - `~/.codex/config.toml`, read only, to show whether Codex has approved the hooks.
 - In the folder of a session or project: whether a folder contains `.git` (to find the project root); a logo
   file at a few fixed paths such as `favicon.png` or `public/logo.svg` (at most 1 MB each, no recursive scan);
@@ -61,7 +65,7 @@ Everything stays in your user account.
   sets this folder so only your user can open it.
   - `projects.json`: the projects you pin or add: name, folder path, icon and color choices, and their settings.
   - `icons/`: copies of the images you picked as project icons.
-  - `agent-sessions.json`: agent sessions: a SwitchStation id, the provider (Claude Code or Codex), the provider's
+  - `agent-sessions.json`: agent sessions: a SwitchStation id, the provider (Claude Code, Codex or Antigravity), the provider's
     session id, the project id, the Workspace terminal id, start, last-seen and end times, and a Mission id when
     Workspace links one. No folder paths and no text from the agents.
   - Local sockets: `runtime.sock` (hook bridge to Rail), `ipc/core.sock` (the Rail's) and `ipc/terminal.sock`
@@ -76,8 +80,8 @@ Everything stays in your user account.
   options, notification and voice switches, pinned project folders and icon choices.
 - A temporary image of a project icon in the system's temporary folder (`SwitchStation-banner`), attached to a
   notification banner.
-- Only when you click **Install**, **Repair** or **Uninstall Integration**: `~/.claude/settings.json` or
-  `~/.codex/hooks.json`. Before each change, a copy of the file is saved next to it as
+- Only when you click **Install**, **Repair** or **Uninstall Integration**: `~/.claude/settings.json`,
+  `~/.codex/hooks.json` or `~/.gemini/config/hooks.json`. Before each change, a copy of the file is saved next to it as
   `<file>.switchstation.backup.<date-time>`. Only SwitchStation's own entries are added or removed.
 
 Notification banners and spoken alerts go through macOS Notification Center and the system voice, on your Mac.

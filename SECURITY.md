@@ -17,17 +17,18 @@ Security fixes go into the latest release only.
 
 This repository: the Rail app, the hook bridge and the core. In particular:
 
-- **The hook bridge** (`Sources/SwitchStationHook`). Claude Code and Codex run it on every lifecycle event with
-  JSON on standard input. It must treat that input as untrusted: events over 16 MB are ignored, only a few fields
+- **The hook bridge** (`Sources/SwitchStationHook`). Claude Code, Codex and Antigravity run it on their lifecycle
+  events with JSON on standard input. It must treat that input as untrusted: events over 16 MB are ignored, only a few fields
   are kept (see [PRIVACY.md](PRIVACY.md)), nothing from the payload is executed, and it always exits with status
-  0 and prints nothing.
+  0. It prints nothing, except the empty JSON reply `{}` Antigravity requires, which carries no decision; the
+  Antigravity PreToolUse hook, whose reply can allow a tool, is never installed.
 - **The local sockets.** `runtime.sock` (hook bridge to Rail) and `ipc/core.sock` / `ipc/terminal.sock`
   (Rail and SwitchStation Workspace) live in `~/Library/Application Support/SwitchStation/` (development builds:
   `SwitchStationDev/`). The Rail sets that folder to 0700 and the sockets to 0600, so only your user can reach
   them. Every packet is checked for size, version and known values; a bad packet is dropped. A lock file makes
   sure only one Rail serves a socket.
 - **Config editing.** When you click Install, Repair or Uninstall Integration, the Rail edits
-  `~/.claude/settings.json` or `~/.codex/hooks.json`: it saves a backup next to the file first, writes the new
+  `~/.claude/settings.json`, `~/.codex/hooks.json` or `~/.gemini/config/hooks.json`: it saves a backup next to the file first, writes the new
   file atomically, keeps its permissions, edits the real file behind a symlink, leaves a file that is not valid
   JSON alone, and changes only its own entries. `~/.codex/config.toml` is only read.
 
@@ -39,4 +40,4 @@ Not in scope:
   builds do not have it.)
 - SwitchStation Workspace and SSS Flow's websites. They are separate products, but you can report problems with
   them to the same address.
-- Claude Code and Codex themselves. Please report those to Anthropic or OpenAI.
+- Claude Code, Codex and Antigravity themselves. Please report those to Anthropic, OpenAI or Google.

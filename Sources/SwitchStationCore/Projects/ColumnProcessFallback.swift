@@ -1,12 +1,12 @@
 import Foundation
 
-/// Codex 0.164+ runs its hooks under a shared `codex app-server` daemon, so a Codex session's hook ancestry
-/// never passes through a column's shell (ADR-020 Am. 1). When `anc` binds nothing, the session goes to a
-/// column of its project that runs `codex` - only when one column stands out, never a guess.
-public enum CodexColumnFallback {
-    public static let processName = "codex"
+/// Providers that run hooks under a shared daemon (Codex 0.164+ `codex app-server`, `ProviderCapabilities
+/// .hooksShareDaemon`) never have a column's shell in the hook ancestry (ADR-020 Am. 1, ADR-079). When `anc` binds
+/// nothing, the session goes to a column of its project that runs the agent's process - only when one column
+/// stands out, never a guess.
+public enum ColumnProcessFallback {
 
-    /// A column that runs `codex` right now, with the root of its workspace (both paths through `realpath`).
+    /// A column that runs the agent right now, with the root of its workspace (both paths through `realpath`).
     public struct Candidate: Hashable, Sendable {
         public let ref: TerminalRef
         public let root: String
@@ -19,15 +19,15 @@ public enum CodexColumnFallback {
 
     public enum Outcome: Equatable, Sendable {
         case bound(TerminalRef)
-        /// No column of the session's project runs Codex.
+        /// No column of the session's project runs the agent.
         case none
         /// Several do: left unbound.
         case ambiguous(Int)
     }
 
-    /// In order: `previous` (the column this session was bound to this way) while it still runs Codex; the only
-    /// column of the project running Codex; the focused column, when the session's event just arrived (the user
-    /// pressed Return there); the only one not already holding another Codex session. Otherwise unbound.
+    /// In order: `previous` (the column this session was bound to this way) while it still runs the agent; the only
+    /// column of the project running it; the focused column, when the session's event just arrived (the user
+    /// pressed Return there); the only one not already holding another session of the same provider. Otherwise unbound.
     public static func resolve(cwd: String?, previous: TerminalRef?, running: [Candidate],
                                focused: Set<TerminalRef> = [], occupied: Set<TerminalRef> = []) -> Outcome {
         if let previous, running.contains(where: { $0.ref == previous }) { return .bound(previous) }

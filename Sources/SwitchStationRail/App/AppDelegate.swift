@@ -1,6 +1,7 @@
 import AppKit
 import SwitchStationCore
 import SwitchStationKit
+import SwitchStationKitUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -9,6 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBar: MenuBarController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Batch 12b (U05 §4rel): from the disk image or Downloads, offer to move first - hooks must point at a path
+        // that stays. Nothing below runs when the app moves or quits.
+        guard MoveToApplications.check(appName: RailBranding.appName, shortName: "Rail",
+                                       reason: "Agent hooks need a fixed place, so Rail sets them up only from the Applications folder.")
+        else { return }
         // RB-09 / BRAND-12: before anything touches the support directory or preferences. Sidepulse's
         // folder and preferences first (the newer ones), then pre-rebrand Attention Rail if still nothing.
         // A dev build (ADR-075) starts empty in SwitchStationDev: it never copies the installed apps' old data.
@@ -59,6 +65,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menuBar = MenuBarController(environment: environment, rail: rail, trackingAvailable: trackingAvailable)
         if environment.preferences.railVisible { rail.show() }
+        // U28 R-WEL-2: the Welcome opens once, after Move to Applications and the normal setup above.
+        environment.welcome.showIfFirstLaunch()
+        // ADR-080 SF-7: a Super Focus that ended while the Rail was closed shows its recap now.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            MainActor.assumeIsolated { self?.environment?.superFocus.resumeAfterLaunch() }
+        }
         #if DEBUG
         installDebugHooks(rail: rail)
         #endif
@@ -82,6 +94,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     MainActor.assumeIsolated { rail.writeSnapshot(to: URL(fileURLWithPath: parts[0]), appearance: appearance) }
                 }
             }
+        }
+        // `…debug.superfocus`: "start|<project key>|<minutes>" or "end" (ADR-080 design checks, no clicks needed).
+        center.addObserver(forName: .init("com.sssflow.switchstation.rail.debug.superfocus"), object: nil, queue: .main) { [weak self] note in
+            let parts = (note.object as? String)?.split(separator: "|").map(String.init) ?? []
+            MainActor.assumeIsolated {
+                guard let focus = self?.environment?.superFocus else { return }
+                if parts.first == "end" { focus.end(.stopped); return }
+                guard parts.count == 3, parts[0] == "start", let minutes = Int(parts[2]),
+                      let project = focus.projects().first(where: { $0.key == parts[1] }) else { return }
+                focus.start(project, minutes: minutes)
+            }
+        }
+        // `…debug.welcome`: "<absolute png path>|<step>" opens the Welcome at that step and snapshots it (U28 checks).
+        center.addObserver(forName: .init("com.sssflow.switchstation.rail.debug.welcome"), object: nil, queue: .main) { [weak self] note in
+            let parts = (note.object as? String)?.split(separator: "|").map(String.init) ?? []
+            guard parts.count == 2, Self.isSafeSnapshotPath(parts[0]), let step = Int(parts[1]) else { return }
+            MainActor.assumeIsolated {
+                self?.environment?.welcome.writeSnapshot(step: step, to: URL(fileURLWithPath: parts[0]))
+            }
+        }
+        // `…debug.railupdate`: "clear" or "<available|installing|failed>|<version>|<required 0/1>|<message>|<workspace
+        // version>" stands in for Workspace's `railUpdate` + handshake (ADR-085 design checks, no Workspace needed).
+        center.addObserver(forName: .init("com.sssflow.switchstation.rail.debug.railupdate"), object: nil, queue: .main) { [weak self] note in
+            let parts = (note.object as? String)?.components(separatedBy: "|") ?? []
+            MainActor.assumeIsolated {
+                guard let update = self?.environment?.terminal.update else { return }
+                if parts.first == "clear" { update.workspaceGone(); return }
+                guard parts.count >= 3, let phase = RailUpdateStatus.Phase(rawValue: parts[0]) else { return }
+                if parts.count > 4, !parts[4].isEmpty { update.workspaceHandshake(version: parts[4]) }
+                let message = parts.count > 3 && !parts[3].isEmpty ? parts[3] : nil
+                update.receive(RailUpdateStatus(version: parts[1], phase: phase, required: parts[2] == "1", message: message))
+            }
+        }
+        // `…debug.railupdate.snapshot`: "<absolute png path>|<statusitem|settings>" (U05 dot, U10 ABOUT row).
+        center.addObserver(forName: .init("com.sssflow.switchstation.rail.debug.railupdate.snapshot"), object: nil, queue: .main) { [weak self] note in
+            let parts = (note.object as? String)?.split(separator: "|").map(String.init) ?? []
+            guard parts.count == 2, Self.isSafeSnapshotPath(parts[0]) else { return }
+            let url = URL(fileURLWithPath: parts[0])
+            MainActor.assumeIsolated {
+                switch parts[1] {
+                case "statusitem": self?.menuBar?.writeStatusItemSnapshot(to: url)
+                case "settings": self?.environment?.settingsWindow.writeSnapshot(to: url)
+                default: break
+                }
+            }
+        }
+        // `…debug.integrations`: open the Integrations window, as the menu item does (design checks of U04).
+        center.addObserver(forName: .init("com.sssflow.switchstation.rail.debug.integrations"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.menuBar?.showIntegrations() }
         }
     }
 

@@ -78,7 +78,7 @@ public enum PacketCodec {
         catch { throw PacketError.malformedJSON }
 
         guard packet.v == version else { throw PacketError.unsupportedVersion(packet.v) }
-        guard let provider = AgentProvider(rawValue: packet.provider) else { throw PacketError.unknownProvider }
+        guard let provider = ProviderID(rawValue: packet.provider) else { throw PacketError.unknownProvider }
         guard let type = AgentEventType(rawValue: packet.event) else { throw PacketError.unknownEvent }
         guard !packet.sessionId.isEmpty else { throw PacketError.missingSessionId }
         guard isSafeIdentifier(packet.sessionId) else { throw PacketError.invalidField("sessionId") }
@@ -133,13 +133,13 @@ public enum PacketCodec {
 public enum HookPayloadNormalizer {
     public static let maxPayloadBytes = 16 * 1024 * 1024
 
-    public static func normalize(_ payload: Data, provider: AgentProvider, now: Date,
+    public static func normalize(_ payload: Data, provider: ProviderID, now: Date,
                                  projectDir: String? = nil, terminalID: String? = nil) -> AgentEvent? {
         guard payload.count <= maxPayloadBytes,
               let object = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],
-              let name = object["hook_event_name"] as? String,
-              let type = AgentEventType(hookEventName: name),
-              let sessionId = object["session_id"] as? String,
+              let name = object[provider.adapter.eventNameKey] as? String,
+              let type = provider.adapter.eventType(hookEventName: name),
+              let sessionId = object[provider.adapter.sessionIDKey] as? String,
               !sessionId.isEmpty, PacketCodec.isSafeIdentifier(sessionId)
         else { return nil }
         var cwd = object["cwd"] as? String

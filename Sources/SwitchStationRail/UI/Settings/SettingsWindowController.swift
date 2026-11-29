@@ -12,6 +12,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let permission: NotificationPermissionService
     private let speech: SpeechAnnouncer
     private let workspaceInstalled: () -> Bool
+    /// ADR-085 (U10 §4upd `Ig3yz`): a newer Rail Workspace can install.
+    private let update: RailUpdateModel
     /// "Open" on the Workspace row: the Hub (Workspace launches if needed).
     var openWorkspace: () -> Void = {}
     /// 122a `teOtL` (ADR-073): Workspace speaks a protocol this Rail no longer serves.
@@ -20,7 +22,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var previousApp: NSRunningApplication?
 
     init(settings: ProjectSettings, notifications: NotificationSettings, permission: NotificationPermissionService,
-         speech: SpeechAnnouncer, workspaceInstalled: @escaping () -> Bool) {
+         speech: SpeechAnnouncer, workspaceInstalled: @escaping () -> Bool, update: RailUpdateModel) {
+        self.update = update
         self.settings = settings
         self.notifications = notifications
         self.permission = permission
@@ -38,7 +41,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: SettingsView(
                 settings: settings, notifications: notifications, permission: permission, speech: speech,
-                workspaceInstalled: workspaceInstalled(), workspaceOutdated: workspaceOutdated(),
+                workspaceInstalled: workspaceInstalled(), workspaceOutdated: workspaceOutdated(), update: update,
                 openWorkspace: { [weak self] in self?.openWorkspace() }))
             window.delegate = self
             window.center()
@@ -51,12 +54,47 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    #if DEBUG
+    /// Opens Settings scrolled to the end (ABOUT) and writes its content as a PNG, for design checks.
+    func writeSnapshot(to url: URL) {
+        show()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let view = self?.window?.contentView else { return }
+                if let scroll = view.firstDescendant(of: NSScrollView.self), let doc = scroll.documentView {
+                    doc.scroll(NSPoint(x: 0, y: doc.isFlipped ? doc.bounds.maxY : 0))
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    MainActor.assumeIsolated {
+                        view.layoutSubtreeIfNeeded()
+                        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                        view.cacheDisplay(in: view.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+                        AppLog.write("snapshot written \(url.lastPathComponent)")
+                    }
+                }
+            }
+        }
+    }
+    #endif
+
     func windowWillClose(_ notification: Notification) {
         window = nil
         if let app = previousApp, app != NSRunningApplication.current { app.activate() }
         previousApp = nil
     }
 }
+
+#if DEBUG
+private extension NSView {
+    func firstDescendant<T: NSView>(of type: T.Type) -> T? {
+        for sub in subviews {
+            if let match = sub as? T ?? sub.firstDescendant(of: type) { return match }
+        }
+        return nil
+    }
+}
+#endif
 
 private struct SettingsContentHeight: PreferenceKey {
     static let defaultValue: CGFloat = 600
@@ -70,6 +108,7 @@ private struct SettingsView: View {
     let speech: SpeechAnnouncer
     let workspaceInstalled: Bool
     let workspaceOutdated: Bool
+    @ObservedObject var update: RailUpdateModel
     let openWorkspace: () -> Void
     @State private var contentHeight: CGFloat = 600
 
@@ -170,6 +209,13 @@ private struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(EdgeInsets(top: 2, leading: 32, bottom: 10, trailing: 12))
             }
+            // ADR-080 Am. 1 (U06 SF-9, `SwV6n`).
+            section("SUPER FOCUS") {
+                row("Bring the session forward",
+                    "When the focused project's agent is done or waiting for you, its window comes to the front over every app. No banner for it; voice still speaks.") {
+                    Toggle("", isOn: $notifications.superFocusBringForward).toggleStyle(.switch).labelsHidden()
+                }
+            }
             aboutSection
         }
         .padding(EdgeInsets(top: 4, leading: 20, bottom: 20, trailing: 20))
@@ -214,7 +260,7 @@ private struct SettingsView: View {
     // MARK: ABOUT (Batch 121a `F74v4D`, ADR-071)
 
     /// The SwitchStation family (links), then one Rail card: version + Check for Updates, open source + GitHub
-    /// (from the public release, Batch 126), Buy me a coffee (Rail only). Every link opens the browser: the Rail
+    /// (from the public release, Batch 126), Get the Guide (Rail only, ADR-081 / 082 Am. 1). Every link opens the browser: the Rail
     /// itself never connects to the internet (TT21.6).
     private let origin = BuildIdentity.origin
 
@@ -248,8 +294,17 @@ private struct SettingsView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(RailTokens.surfaceRaised))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(RailTokens.surfaceBorder, lineWidth: 1))
             VStack(spacing: 0) {
-                row("\(RailBranding.appName) \(RailBranding.version)", "Build \(RailBranding.build) · Free, no limits") {
-                    Button("Check for Updates…") { NSWorkspace.shared.open(RailBranding.updates) }
+                if let newer = update.state.aboutOffer {
+                    // U10 §4upd: Workspace installs it (R-RUP-1); the Rail never downloads anything itself.
+                    row("\(RailBranding.appName) \(RailBranding.version)", "\(newer) available · installs through Workspace") {
+                        Button("Update to \(newer)") { update.install() }
+                            .buttonStyle(.borderedProminent)
+                            .tint(RailTokens.stateWorking)
+                    }
+                } else {
+                    row("\(RailBranding.appName) \(RailBranding.version)", "Build \(RailBranding.build) · Free, no limits") {
+                        Button("Check for Updates…") { NSWorkspace.shared.open(RailBranding.updates) }
+                    }
                 }
                 // Batch 124 (U10 `HDt59` / `jM2IK`, rules `kSl9B`): where this build comes from; a dev build shows the
                 // Batch 123 dev row instead (`VJdwT`). Display only.
@@ -268,16 +323,10 @@ private struct SettingsView: View {
                     divider
                     row("Rail never connects to the internet", "Every feature, unlimited sessions and projects.") { EmptyView() }
                 }
-                if let coffee = RailBranding.coffee {
+                if let guide = RailBranding.guide {
                     divider
-                    row("Enjoying Rail?", "Rail stays free. A coffee helps keep it that way.") {
-                        Button { NSWorkspace.shared.open(coffee) } label: {
-                            Label("Buy me a coffee", systemImage: "cup.and.saucer.fill")
-                                .font(RailTokens.font(12, .semibold)).foregroundStyle(Color.black)
-                                .padding(EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10))
-                                .background(RoundedRectangle(cornerRadius: 6).fill(Color(red: 1, green: 0.867, blue: 0)))
-                        }
-                        .buttonStyle(.plain)
+                    row("Enjoying Rail?", "Read Stop Babysitting Your Agents - pay what you want, including $0.") {
+                        Button { NSWorkspace.shared.open(guide) } label: { Label("Get the Guide", systemImage: "book") }
                     }
                 }
             }

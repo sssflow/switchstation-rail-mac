@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/sssflow/switchstation-rail-mac/security/policy
+    about: Please report security problems privately by email, as described in SECURITY.md.
+  - name: Ask a question
+    url: https://github.com/sssflow/switchstation-rail-mac/discussions
+    about: Questions and ideas that are not bug reports.

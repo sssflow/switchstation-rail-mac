@@ -85,7 +85,7 @@ public final class AgentSessionHub {
         }
     }
 
-    public func attention(provider: AgentProvider, sessionID: String, state: SessionState) {
+    public func attention(provider: ProviderID, sessionID: String, state: SessionState) {
         registry.apply(.attention(provider: AgentSessionFeed.provider(provider), providerSessionID: sessionID,
                                   AgentSessionFeed.attention(state)))
     }
@@ -115,7 +115,7 @@ public final class AgentSessionHub {
     }
 
     public func resumeIntent(terminalID: UUID, provider: String, sessionID: String) {
-        guard let p = AgentProvider(rawValue: provider), AgentSessionFeed.isValidResumeID(sessionID) else { return }
+        guard let p = ProviderID(rawValue: provider), AgentSessionFeed.isValidResumeID(sessionID) else { return }
         apply(.resumeIntent(terminalID: terminalID, provider: AgentSessionFeed.provider(p), providerSessionID: sessionID, at: Date()))
     }
 
@@ -135,7 +135,7 @@ public final class AgentSessionHub {
 
     // MARK: reads
 
-    public func id(provider: AgentProvider, sessionID: String) -> SwitchStationSessionID? {
+    public func id(provider: ProviderID, sessionID: String) -> SwitchStationSessionID? {
         registry.session(provider: AgentSessionFeed.provider(provider), providerSessionID: sessionID)?.id
     }
 
@@ -257,8 +257,8 @@ public final class AgentSessionHub {
         }
     }
 
-    public static func split(_ railID: String) -> (AgentProvider, String)? {
-        guard let i = railID.firstIndex(of: ":"), let p = AgentProvider(rawValue: String(railID[..<i])) else { return nil }
+    public static func split(_ railID: String) -> (ProviderID, String)? {
+        guard let i = railID.firstIndex(of: ":"), let p = ProviderID(rawValue: String(railID[..<i])) else { return nil }
         let sid = String(railID[railID.index(after: i)...])
         return sid.isEmpty ? nil : (p, sid)
     }

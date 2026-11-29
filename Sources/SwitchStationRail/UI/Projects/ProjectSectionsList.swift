@@ -8,6 +8,7 @@ struct ProjectSectionsList: View {
     let hub: HubEntryState?
     let accessibilityTrusted: Bool
     let actions: RailActions
+    @Environment(\.superFocusMute) private var superFocus
 
     var body: some View {
         if let hub {
@@ -20,6 +21,7 @@ struct ProjectSectionsList: View {
         ForEach(Array(projects.enumerated()), id: \.element.id) { index, project in
             if index > 0 { RailDivider() }
             ProjectHeaderRow(project: project, actions: actions.project)
+                .superFocusMuted(superFocus.mutes(projectKey: project.key), opacity: 0.32)
             if !project.sessions.isEmpty {
                 ReorderableSessionRows(sessions: project.sessions, accessibilityTrusted: accessibilityTrusted,
                                        actions: actions, projectTitles: true)
@@ -29,6 +31,7 @@ struct ProjectSectionsList: View {
             if let presence = project.terminal, let key = project.key, let open = actions.project.openInTerminal {
                 TerminalWorkspaceRow(presence: presence) { open(key) }
                     .padding(EdgeInsets(top: 2, leading: 8, bottom: 4, trailing: 8))
+                    .superFocusMuted(superFocus.mutes(projectKey: project.key), opacity: 0.32)
             }
         }
     }
@@ -136,6 +139,7 @@ private struct MiniCount: View {
 struct ProjectContextMenu: View {
     let project: Project
     let actions: ProjectActions
+    @Environment(\.superFocusMute) private var superFocusMute
 
     var body: some View {
         // POL-08: session actions - directly for one session, one submenu per session otherwise.
@@ -162,6 +166,21 @@ struct ProjectContextMenu: View {
                 ForEach(hosts) { choice in Button(choice.name) { actions.openWith(key, choice) } }
                 if !hosts.isEmpty { Divider() }
                 Button("Other App…") { actions.openWithOther(key) }
+            }
+            Divider()
+            // ADR-080 SF-1 (`u2t01S`): about this project, so right after Open.
+            if superFocusMute.isFocused(projectKey: key) {
+                Button { actions.endSuperFocus() } label: { Label("End Super Focus", systemImage: "stop.circle") }
+            } else {
+                Menu {
+                    ForEach(SuperFocus.durations, id: \.self) { minutes in
+                        Button(minutes == SuperFocus.defaultMinutes ? "\(minutes) minutes (default)" : "\(minutes) minutes") {
+                            actions.superFocus(project, minutes)
+                        }
+                    }
+                } label: {
+                    Label("Super Focus", systemImage: "scope")
+                }
             }
             Divider()
             // ADR-070 R-LIFE-3 / R-LIFE-4 (`Udx9A`).

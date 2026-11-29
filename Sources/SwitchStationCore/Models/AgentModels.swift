@@ -1,19 +1,5 @@
 import Foundation
 
-public enum AgentProvider: String, Codable, Sendable, CaseIterable {
-    case claude
-    case codex
-
-    public var displayName: String {
-        switch self {
-        case .claude: "Claude"
-        case .codex: "Codex"
-        }
-    }
-
-    public var fallbackLabel: String { "\(displayName) Session" }
-}
-
 public enum SessionState: String, Codable, Sendable, CaseIterable {
     case idle
     case working
@@ -61,7 +47,7 @@ public struct WindowBinding: @unchecked Sendable {
 public struct AgentSession: Identifiable, Sendable {
     /// `provider + ":" + sourceSessionId`
     public let id: String
-    public let provider: AgentProvider
+    public let provider: ProviderID
     public let sourceSessionId: String
 
     /// Latest working directory reported by the agent; follows `cd`, never re-groups the session.
@@ -91,11 +77,11 @@ public struct AgentSession: Identifiable, Sendable {
     /// Millisecond timestamp of the last lifecycle event applied; used to drop out-of-order packets.
     public var lastEventMs: Int64?
 
-    public static func makeID(provider: AgentProvider, sourceSessionId: String) -> String {
+    public static func makeID(provider: ProviderID, sourceSessionId: String) -> String {
         "\(provider.rawValue):\(sourceSessionId)"
     }
 
-    public init(provider: AgentProvider, sourceSessionId: String, cwd: String?, label: String,
+    public init(provider: ProviderID, sourceSessionId: String, cwd: String?, label: String,
                 state: SessionState, manualRank: Int = 0, now: Date) {
         self.id = Self.makeID(provider: provider, sourceSessionId: sourceSessionId)
         self.provider = provider

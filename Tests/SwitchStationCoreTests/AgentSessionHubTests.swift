@@ -14,7 +14,7 @@ struct AgentSessionHubTests {
         FileManager.default.temporaryDirectory.appendingPathComponent("hub-\(UUID())/agent-sessions.json")
     }
 
-    private func hook(_ name: String, _ sid: String, source: String? = nil, provider: AgentProvider = .claude,
+    private func hook(_ name: String, _ sid: String, source: String? = nil, provider: ProviderID = .claude,
                       terminal: UUID? = nil) -> AgentEvent {
         AgentEvent(provider: provider, eventType: AgentEventType(hookEventName: name)!, sessionId: sid, cwd: nil,
                    timestamp: Date(), startSource: source, terminalID: terminal)

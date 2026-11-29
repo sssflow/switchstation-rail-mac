@@ -2,7 +2,7 @@ import AppKit
 import SwitchStationKit
 
 /// Everything that names or links this app, in one file (`delivery.md` T.45.2a, Batch 124): the app name, website,
-/// download / update / privacy / issue links, GitHub, Buy me a coffee and the SwitchStation family rows in
+/// download / update / privacy / issue links, GitHub, the guide and the SwitchStation family rows in
 /// Settings › ABOUT. A fork edits this file (plus `Resources/Info.plist` for the bundle id and the icons in
 /// `Resources/`): the name "SwitchStation" and the icons are trademarks, not covered by Apache-2.0 (ADR-076,
 /// `TRADEMARKS.md`). Every link only opens the browser when the user clicks: the Rail itself never connects to the
@@ -20,20 +20,22 @@ enum RailBranding {
     static let privacy = URL(string: "https://switchstation.sssflow.com/privacy.html")!
     static let github = URL(string: "https://github.com/sssflow/switchstation-rail-mac")!
     static let supportEmail = "switchstation@sssflow.com"
-    /// Check for Updates: GitHub Releases once public (D-OSS-011), the site's download section before.
-    static var updates: URL { isPublicSource ? github.appendingPathComponent("releases") : download }
+    /// Check for Updates: the site's download section. Signed builds are published in a separate releases repo, not in
+    /// this source repo, so its own Releases page stays empty.
+    static var updates: URL { download }
     static var reportIssue: URL {
         isPublicSource ? github.appendingPathComponent("issues")
             : URL(string: "mailto:\(supportEmail)?subject=SwitchStation%20Rail")!
     }
-    /// Buy me a coffee (owner 2026-11-26, Rail only). `nil` hides the row until the owner's page link is set.
-    static let coffee: URL? = nil
+    /// The ebook *Stop Babysitting Your Agents*, pay what you want (ADR-081 / 082 Am. 1, Rail only): the website's Guide
+    /// section, which links to the checkout. `nil` hides the row.
+    static let guide: URL? = URL(string: "https://switchstation.sssflow.com/?utm_source=rail&utm_medium=about&utm_campaign=guide#guide")
 
     /// Who signs official builds, named in the ABOUT origin row (Batch 124, `kSl9B`).
     static let publisher = "SSS Flow"
-    /// Team ID of the official Developer ID signature. `nil` until Batch 12: every build shows "Community build".
+    /// Team ID of the official Developer ID signature (Batch 12, ADR-084): builds signed by another team show "Community build".
     /// A fork leaves it nil (or sets its own).
-    static let officialTeamID: String? = nil
+    static let officialTeamID: String? = "773Q7XAAR6"
     /// "View Commit" in the origin row: only once the public repo exists.
     static func commitURL(_ commit: String) -> URL? {
         isPublicSource ? github.appendingPathComponent("commit").appendingPathComponent(commit) : nil

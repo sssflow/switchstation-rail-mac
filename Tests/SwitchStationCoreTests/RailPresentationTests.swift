@@ -6,7 +6,7 @@ import Testing
 @Suite("RailPresentation")
 struct RailPresentationTests {
     private func session(_ state: SessionState = .working, host: String? = nil, binding: WindowBinding? = nil,
-                         issue: BindingIssue? = nil, provider: AgentProvider = .claude) -> AgentSession {
+                         issue: BindingIssue? = nil, provider: ProviderID = .claude) -> AgentSession {
         var s = AgentSession(provider: provider, sourceSessionId: "s1", cwd: "/Users/me/code/proj",
                              label: "proj", state: state, now: Fixture.t0)
         s.hostAppName = host

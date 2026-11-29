@@ -13,6 +13,7 @@ struct ReorderableSessionRows: View {
 
     @State private var frames: [String: CGRect] = [:]
     @State private var drag: (id: String, slot: Int)?
+    @Environment(\.superFocusMute) private var superFocus
 
     private static let space = "sessionRows"
     private var ids: [String] { sessions.map(\.id) }
@@ -25,6 +26,8 @@ struct ReorderableSessionRows: View {
                                subtitle: projectTitles ? RailPresentation.projectRowSubtitle(session) : nil,
                                reorder: reorder(for: session.id))
                     .opacity(drag?.id == session.id ? 0.5 : 1)
+                    // ADR-080 SF-3: rows of other projects stay live, grey and faded.
+                    .superFocusMuted(superFocus.mutedSessionIDs.contains(session.id), opacity: 0.32)
                     .background(GeometryReader { proxy in
                         Color.clear.preference(key: RowFramesKey.self,
                                                value: [session.id: proxy.frame(in: .named(Self.space))])

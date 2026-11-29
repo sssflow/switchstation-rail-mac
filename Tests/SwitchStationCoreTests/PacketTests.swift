@@ -115,7 +115,7 @@ struct PacketTests {
         }
         #expect(decode("garbage") == .malformedJSON)
         #expect(decode(#"{"v":2,"provider":"claude","event":"stop","sessionId":"s","ts":1}"#) == .unsupportedVersion(2))
-        #expect(decode(#"{"v":1,"provider":"gemini","event":"stop","sessionId":"s","ts":1}"#) == .unknownProvider)
+        #expect(decode(#"{"v":1,"provider":"aider","event":"stop","sessionId":"s","ts":1}"#) == .unknownProvider)
         #expect(decode(#"{"v":1,"provider":"claude","event":"rm -rf","sessionId":"s","ts":1}"#) == .unknownEvent)
         #expect(decode(#"{"v":1,"provider":"claude","event":"stop","sessionId":"","ts":1}"#) == .missingSessionId)
         #expect(decode(#"{"v":1,"provider":"claude","event":"stop","ts":1}"#) == .malformedJSON)

@@ -8,7 +8,8 @@ public enum RailDisplayState: String, Sendable {
     case hidden
 }
 
-/// How the Rail groups sessions (ADR-004, PRJ-02). `state` is the default.
+/// How the Rail groups sessions (ADR-004, PRJ-02). New installs start in `project` (U28 R2); an install from before
+/// that keeps `state`, the default it already had (see `AppPreferences.settleDisplayModeDefault`).
 public enum RailDisplayMode: String, Sendable, CaseIterable {
     case state
     case project
@@ -44,9 +45,17 @@ public final class AppPreferences {
         static let waitingSpokenText = "waitingSpokenText"
         static let railTopFraction = "railTopFraction"
         static let fullScreenRail = "fullScreenRail"
+        static let welcomeShown = "welcomeShown"
+        /// Keys any earlier Rail may have written: one of them present means the install predates U28.
+        static let earlierInstallSignals: Set<String> = [
+            railVisible, lastRailDisplayState, projectDirectOpen, keepRailOpenAfterSwitch, animateWorkingIndicator,
+            showProjectDockCounts, hideInactiveProjects, pinnedProjects, projectIconOverrides, bannerNotificationsEnabled,
+            voiceEnabled, announceOnDone, announceOnWaiting, doneSpokenText, waitingSpokenText, railTopFraction,
+            fullScreenRail, "superFocus", "superFocusBringForward",
+        ]
     }
 
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
 
     /// Stable: the app's standard domain (bundle id), as always. Dev builds: suite
     /// `com.sssflow.switchstation.rail.dev` (ADR-075), never the installed Rail's preferences.
@@ -92,6 +101,30 @@ public final class AppPreferences {
     public var displayMode: RailDisplayMode {
         get { defaults.string(forKey: Key.displayMode).flatMap(RailDisplayMode.init(rawValue:)) ?? .state }
         set { defaults.set(newValue.rawValue, forKey: Key.displayMode) }
+    }
+
+    /// U28 R2: decides the display mode once, when none is stored yet. A Rail that already wrote any other preference
+    /// (an install from before the Welcome) keeps `state`, what it showed so far; a new install gets `project`.
+    /// Returns the mode it stored, or `nil` when a mode was already there. Call before anything reads `displayMode`.
+    @discardableResult
+    public func settleDisplayModeDefault() -> RailDisplayMode? {
+        let present = Set(defaults.dictionaryRepresentation().keys)
+        guard let mode = Self.initialDisplayMode(stored: defaults.string(forKey: Key.displayMode), presentKeys: present)
+        else { return nil }
+        displayMode = mode
+        return mode
+    }
+
+    /// Pure rule behind `settleDisplayModeDefault`: `nil` = keep the stored value.
+    public static func initialDisplayMode(stored: String?, presentKeys: Set<String>) -> RailDisplayMode? {
+        guard stored.flatMap(RailDisplayMode.init(rawValue:)) == nil else { return nil }
+        return presentKeys.isDisjoint(with: Key.earlierInstallSignals) ? .project : .state
+    }
+
+    /// U28 R-WEL-2: the Welcome window has been shown (set however it closed). Per channel, like every preference.
+    public var welcomeShown: Bool {
+        get { defaults.bool(forKey: Key.welcomeShown) }
+        set { defaults.set(newValue, forKey: Key.welcomeShown) }
     }
 
     /// Amendment 1: a project with one window opens it directly. Default on.

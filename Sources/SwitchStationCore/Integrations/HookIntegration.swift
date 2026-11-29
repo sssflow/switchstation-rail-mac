@@ -33,7 +33,7 @@ public enum HookConfigEditor {
 
     /// `'<path>' --provider <p>` (stable) · `'<path>' --provider <p> --channel dev` (dev), single-quoted for the
     /// shell that runs hook commands.
-    public static func command(executable: String, provider: AgentProvider, channel: SwitchStationChannel = .stable) -> String {
+    public static func command(executable: String, provider: ProviderID, channel: SwitchStationChannel = .stable) -> String {
         let base = "'\(executable.replacingOccurrences(of: "'", with: "'\\''"))' --provider \(provider.rawValue)"
         return channel == .stable ? base : base + " \(channelFlag) \(channel.rawValue)"
     }
@@ -73,7 +73,7 @@ public enum HookConfigEditor {
     }
 
     public static func status(of root: [String: Any], expectedCommand: String,
-                              channel: SwitchStationChannel = .stable) -> IntegrationStatus {
+                              channel: SwitchStationChannel = .stable, events: [String] = events) -> IntegrationStatus {
         var owned = 0
         var exactPerEvent: [String: Int] = [:]
         for (event, groups) in (root["hooks"] as? [String: Any]) ?? [:] {
@@ -125,7 +125,7 @@ public enum HookConfigEditor {
 
     /// Install / Repair: exactly one handler of `channel` per target event (idempotent).
     public static func installing(_ command: String, into root: [String: Any],
-                                  channel: SwitchStationChannel = .stable) -> [String: Any] {
+                                  channel: SwitchStationChannel = .stable, events: [String] = events) -> [String: Any] {
         var result = removingOwned(from: root, channel: channel)
         var hooks = (result["hooks"] as? [String: Any]) ?? [:]
         for event in events {
@@ -141,14 +141,14 @@ public enum HookConfigEditor {
 /// Reads and edits one provider's user-level hook config (Tech §19, `HookIntegrationManager`).
 /// Every write is preceded by a backup and is atomic; invalid JSON is never touched.
 public struct HookIntegrationManager: Sendable {
-    public let provider: AgentProvider
+    public let provider: ProviderID
     public let configURL: URL
     public let hookExecutable: String
     /// ADR-075: the app's channel; only this channel's handlers are read, installed and removed.
     public let channel: SwitchStationChannel
     private let now: @Sendable () -> Date
 
-    public init(provider: AgentProvider, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+    public init(provider: ProviderID, home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 hookExecutable: String, channel: SwitchStationChannel = .stable,
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.provider = provider
@@ -158,11 +158,34 @@ public struct HookIntegrationManager: Sendable {
         self.now = now
     }
 
-    /// `~/.claude/settings.json` (Tech §15) · `~/.codex/hooks.json` (Tech §16).
-    public static func configURL(for provider: AgentProvider, home: URL) -> URL {
-        switch provider {
-        case .claude: home.appendingPathComponent(".claude/settings.json")
-        case .codex: home.appendingPathComponent(".codex/hooks.json")
+    /// The adapter's config file: `~/.claude/settings.json` (Tech §15) · `~/.codex/hooks.json` (Tech §16).
+    public static func configURL(for provider: ProviderID, home: URL) -> URL {
+        home.appendingPathComponent(provider.adapter.hookConfig.relativePath)
+    }
+
+    var events: [String] { provider.adapter.hookConfig.events }
+    var format: HookConfigSpec.Format { provider.adapter.hookConfig.format }
+
+    private func status(of root: [String: Any]) -> IntegrationStatus {
+        switch format {
+        case .grouped: HookConfigEditor.status(of: root, expectedCommand: expectedCommand, channel: channel, events: events)
+        case .named(let tools): NamedHookConfigEditor.status(of: root, expectedCommand: expectedCommand, channel: channel,
+                                                             events: events, toolEvents: tools)
+        }
+    }
+
+    private func installing(into root: [String: Any]) -> [String: Any] {
+        switch format {
+        case .grouped: HookConfigEditor.installing(expectedCommand, into: root, channel: channel, events: events)
+        case .named(let tools): NamedHookConfigEditor.installing(expectedCommand, into: root, channel: channel,
+                                                                 events: events, toolEvents: tools)
+        }
+    }
+
+    private func removing(from root: [String: Any]) -> [String: Any] {
+        switch format {
+        case .grouped: HookConfigEditor.removingOwned(from: root, channel: channel)
+        case .named: NamedHookConfigEditor.removingOwned(from: root, channel: channel)
         }
     }
 
@@ -172,7 +195,7 @@ public struct HookIntegrationManager: Sendable {
         switch readConfig() {
         case .missing: .notInstalled
         case .invalid: .configInvalid
-        case .valid(let root): HookConfigEditor.status(of: root, expectedCommand: expectedCommand, channel: channel)
+        case .valid(let root): status(of: root)
         }
     }
 
@@ -185,7 +208,7 @@ public struct HookIntegrationManager: Sendable {
         case .missing: root = [:]
         case .valid(let r): root = r
         }
-        return try write(HookConfigEditor.installing(expectedCommand, into: root, channel: channel), backup: true)
+        return try write(installing(into: root), backup: true)
     }
 
     /// Removes only this channel's SwitchStation handlers. Returns the backup path.
@@ -195,8 +218,8 @@ public struct HookIntegrationManager: Sendable {
         case .invalid: throw .configInvalid(path: configURL.path)
         case .missing: return nil
         case .valid(let root):
-            guard HookConfigEditor.status(of: root, expectedCommand: expectedCommand, channel: channel) != .notInstalled else { return nil }
-            return try write(HookConfigEditor.removingOwned(from: root, channel: channel), backup: true)
+            guard status(of: root) != .notInstalled else { return nil }
+            return try write(removing(from: root), backup: true)
         }
     }
 
@@ -292,5 +315,68 @@ public struct HookIntegrationManager: Sendable {
             if posix.code == Int(ENOSPC) { return "The disk is full." }
         }
         return "The file could not be written."
+    }
+}
+
+/// Pure edits on a named hook config (`{"<hook name>": {"<Event>": [{type, command}]}}`, Antigravity
+/// `hooks.json`). SwitchStation owns exactly one entry per channel, by name; every other entry is left untouched.
+public enum NamedHookConfigEditor {
+    /// ADR-075: the dev build's entry never replaces or removes the installed Rail's.
+    public static func entryName(_ channel: SwitchStationChannel) -> String {
+        channel == .stable ? "switchstation-rail" : "switchstation-rail-\(channel.rawValue)"
+    }
+
+    static let timeout = 10
+
+    static func handler(_ command: String) -> [String: Any] {
+        ["type": "command", "command": command, "timeout": timeout]
+    }
+
+    static func entry(_ command: String, events: [String], toolEvents: Set<String>) -> [String: Any] {
+        var entry: [String: Any] = [:]
+        for event in events {
+            entry[event] = toolEvents.contains(event)
+                ? [["matcher": "*", "hooks": [handler(command)]]]
+                : [handler(command)]
+        }
+        return entry
+    }
+
+    /// Commands of every handler in our entry, per event.
+    static func commands(in value: Any?) -> [String: [String]] {
+        guard let entry = value as? [String: Any] else { return [:] }
+        var out: [String: [String]] = [:]
+        for (event, handlers) in entry {
+            for item in (handlers as? [Any]) ?? [] {
+                guard let dict = item as? [String: Any] else { continue }
+                let nested = (dict["hooks"] as? [Any])?.compactMap { ($0 as? [String: Any])?["command"] as? String } ?? []
+                let commands = nested + ((dict["command"] as? String).map { [$0] } ?? [])
+                out[event, default: []].append(contentsOf: commands)
+            }
+        }
+        return out
+    }
+
+    public static func status(of root: [String: Any], expectedCommand: String, channel: SwitchStationChannel,
+                              events: [String], toolEvents: Set<String>) -> IntegrationStatus {
+        guard let value = root[entryName(channel)] else { return .notInstalled }
+        let found = commands(in: value)
+        let complete = Set(found.keys) == Set(events) && found.values.allSatisfy { $0 == [expectedCommand] }
+        let enabled = ((value as? [String: Any])?["enabled"] as? Bool) ?? true
+        return complete && enabled ? .installed : .needsRepair
+    }
+
+    /// Install / Repair: our entry, exactly the current events and command.
+    public static func installing(_ command: String, into root: [String: Any], channel: SwitchStationChannel,
+                                  events: [String], toolEvents: Set<String>) -> [String: Any] {
+        var result = root
+        result[entryName(channel)] = entry(command, events: events, toolEvents: toolEvents)
+        return result
+    }
+
+    public static func removingOwned(from root: [String: Any], channel: SwitchStationChannel) -> [String: Any] {
+        var result = root
+        result[entryName(channel)] = nil
+        return result
     }
 }

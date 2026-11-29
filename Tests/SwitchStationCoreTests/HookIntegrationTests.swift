@@ -15,18 +15,18 @@ struct HookIntegrationTests {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
     }
 
-    private func manager(_ provider: AgentProvider = .claude, exe: String? = nil, at seconds: TimeInterval = 0) -> HookIntegrationManager {
+    private func manager(_ provider: ProviderID = .claude, exe: String? = nil, at seconds: TimeInterval = 0) -> HookIntegrationManager {
         HookIntegrationManager(provider: provider, home: home, hookExecutable: exe ?? self.exe,
                                now: { Fixture.t0.addingTimeInterval(seconds) })
     }
 
-    private func write(_ text: String, _ provider: AgentProvider = .claude) throws {
+    private func write(_ text: String, _ provider: ProviderID = .claude) throws {
         let url = HookIntegrationManager.configURL(for: provider, home: home)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    private func read(_ provider: AgentProvider = .claude) throws -> [String: Any] {
+    private func read(_ provider: ProviderID = .claude) throws -> [String: Any] {
         let data = try Data(contentsOf: HookIntegrationManager.configURL(for: provider, home: home))
         return try JSONSerialization.jsonObject(with: data) as! [String: Any]
     }
@@ -164,8 +164,8 @@ struct HookIntegrationTests {
 
     /// REL-04: an older install (old path, unquoted, duplicated, sharing a group with a third-party
     /// handler) is repaired to exactly one handler per event; third-party handlers survive.
-    @Test(arguments: AgentProvider.allCases)
-    func repairOverOlderTestHooksLeavesNoDuplicates(provider: AgentProvider) throws {
+    @Test(arguments: ProviderID.groupedHookProviders)
+    func repairOverOlderTestHooksLeavesNoDuplicates(provider: ProviderID) throws {
         let old = "/tmp/old-build/AttentionRailHook --provider \(provider.rawValue)"
         let groups = HookConfigEditor.events.map { event in
             """
@@ -194,8 +194,8 @@ struct HookIntegrationTests {
 
     /// A pre-rebrand install (`Attention Rail.app/…/AttentionRailHook`) reads as Needs repair; Repair
     /// swaps it for exactly one `SwitchStationHook` per event; third-party handlers survive.
-    @Test(arguments: AgentProvider.allCases)
-    func legacyAttentionRailInstallIsReplacedThenRemoved(provider: AgentProvider) throws {
+    @Test(arguments: ProviderID.groupedHookProviders)
+    func legacyAttentionRailInstallIsReplacedThenRemoved(provider: ProviderID) throws {
         try write(Self.thirdParty, provider)
         try manager(provider, exe: Self.legacyExe).install()
         #expect(manager(provider).status() == .needsRepair)

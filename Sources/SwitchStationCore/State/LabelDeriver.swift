@@ -17,7 +17,7 @@ public struct LabelDeriver: Sendable {
         self.maxDepth = maxDepth
     }
 
-    public func label(provider: AgentProvider, cwd: String?, windowTitle: String?) -> String {
+    public func label(provider: ProviderID, cwd: String?, windowTitle: String?) -> String {
         if let cwd, let root = gitRoot(for: cwd), let name = Self.basename(root) {
             return name
         }

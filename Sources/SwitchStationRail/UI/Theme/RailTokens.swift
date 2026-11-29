@@ -23,6 +23,9 @@ enum RailTokens {
     static let statusInstalled = Color(nsColor: NSColor(hex: 0x30A46C))
     /// AX banner fill (`#C2740C14` in the pen).
     static let warningBannerFill = Color(nsColor: NSColor(hex: 0xC2740C, alpha: 0x14 / 255.0))
+    /// `notice-info-bg` / `notice-info-border` (required Rail update banner, U02 §4upd).
+    static let noticeInfoBg = dynamic(0xEEF4FF, 0x1C2A40)
+    static let noticeInfoBorder = dynamic(0xC9DCFD, 0x2D4A75)
 
     /// Monogram palette `mono-1` … `mono-8` (U09 R3). Same in light and dark.
     static let mono: [Color] = [0x5B6CF0, 0x0E9F8E, 0xD9622B, 0xB04FC9, 0x2F86C9, 0xC7476B, 0x6A8F2A, 0x8A6B4E]

@@ -18,6 +18,9 @@ final class SessionActions {
     }
 
     @discardableResult
+    /// The session runs in a Workspace column the Rail knows (a window it can bring forward without AX).
+    func hostsInWorkspace(_ id: String) -> Bool { terminal?.bindings[id] != nil }
+
     func switchTo(_ id: String) -> SwitchResult {
         guard let session = store.sessions[id] else { return .noBinding }
         if terminal?.focus(sessionID: id) == true {

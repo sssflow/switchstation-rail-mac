@@ -14,7 +14,7 @@ struct AgentSessionReviewR2Tests {
     let claudeProc = AgentProcess.Info(pid: 77, name: "claude", hasTerminal: true)
 
     private func url() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("rv-\(UUID())/agent-sessions.json") }
-    private func ev(_ name: String, _ sid: String, src: String? = nil, p: AgentProvider = .claude, tid: UUID? = nil) -> AgentEvent {
+    private func ev(_ name: String, _ sid: String, src: String? = nil, p: ProviderID = .claude, tid: UUID? = nil) -> AgentEvent {
         AgentEvent(provider: p, eventType: AgentEventType(hookEventName: name)!, sessionId: sid, cwd: nil,
                    timestamp: Date(), startSource: src, terminalID: tid)
     }

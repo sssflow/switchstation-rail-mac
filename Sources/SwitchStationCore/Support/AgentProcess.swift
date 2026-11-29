@@ -29,11 +29,12 @@ public enum AgentProcess {
         return nil
     }
 
-    /// A Claude session with a process chain but no terminal app above it and no controlling terminal
+    /// A session with a process chain but no terminal app above it and no controlling terminal
     /// (`claude -p` from a script): there is no window to bind, so the front app must not be guessed.
-    /// Codex is left out: its hooks may run under a shared daemon that has no terminal either.
-    public static func isHeadless(provider: AgentProvider, chain: [Int32], hostPID: Int32?, agent: Info?) -> Bool {
-        guard provider == .claude, !chain.isEmpty, hostPID == nil, let agent else { return false }
+    /// Providers whose hooks run under a shared daemon (Codex) are left out: that daemon has no terminal either
+    /// (ADR-079).
+    public static func isHeadless(provider: ProviderID, chain: [Int32], hostPID: Int32?, agent: Info?) -> Bool {
+        guard !provider.capabilities.hooksShareDaemon, !chain.isEmpty, hostPID == nil, let agent else { return false }
         return !agent.hasTerminal
     }
 

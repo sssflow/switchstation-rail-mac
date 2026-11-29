@@ -12,6 +12,9 @@ public enum LocalProtocol {
     /// Capabilities this build offers. Unknown optional ones from a peer are ignored.
     public static let capabilities: [String] = [
         "attention.session.v1", "project.registry.v1", "mission.badge.v1", "control.session.v1", "hub.v1",
+        // ADR-085 (Batch 136): Workspace tells the Rail about a newer Rail and installs it when the Rail asks.
+        // Sent only to a peer that lists it: an older peer would reject the new messages as malformed.
+        "app.update.v1",
     ]
 
     public enum Product: String, Codable, Sendable { case rail, workspace }

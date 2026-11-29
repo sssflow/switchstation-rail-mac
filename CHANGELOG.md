@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to SwitchStation Rail are listed here. Versions follow the app version shown in
+Settings > About.
+
+## 1.0.3 (first public source release)
+
+2026-11-30
+
+The first version of SwitchStation Rail published as source code.
+
+- A rail at the right edge of the main screen. Collapsed, it shows three counts (waiting for you, done,
+  working). Expanded, it lists every agent session, sorted by state or grouped by project.
+- Session states come from the agents' lifecycle hooks: Waiting for you (a permission request), Done (the agent
+  finished its turn), Working and Idle.
+- Click a session to bring its window to the front, in the app it runs in (needs the Accessibility permission).
+- Notification banners and spoken alerts when a session is done or waiting for you, with editable phrases.
+- Projects: sessions grouped by git repository or working folder, pinned projects, project icons.
+- Supported agents: Claude Code and Codex (Full), Antigravity (Partial: working and done, no Waiting for you).
+  Agents plug in through a provider adapter; see SUPPORT.md for the levels and the roadmap.
+- Integrations window to install, repair and remove each agent's hooks, with a backup of each file before every
+  change, and a "What Rail can see" table per agent.
+- Super Focus: route your attention to one project for a while; other projects stay quiet until it ends, then a
+  recap.
+- The Rail hides over full-screen apps and follows the macOS light or dark appearance.
+- Works with SwitchStation Workspace on the same Mac over a versioned local protocol.
+- A short Welcome on first launch explains what the Rail does and why it asks for each permission, before it
+  asks.
+- When opened from the disk image or Downloads, the Rail offers to move itself to Applications first.
+- When SwitchStation Workspace is installed, it can tell the Rail about a newer version and install it when you
+  choose Update Rail. The Rail itself downloads nothing.
+- No network code in the app, the hook bridge or the core. No telemetry.

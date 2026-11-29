@@ -4,7 +4,8 @@ import SwiftUI
 
 /// U04 · Integrations panel (INT-UI-01..03). A regular window (buttons need focus, U04 R6); status
 /// is re-read whenever it becomes key, so outside edits show up (U04 §5). Pen frames `v69oyZ`,
-/// `Q05RO`, `a5nui0`, `Tc2Ti`, `eSHUX`.
+/// `Q05RO`, `a5nui0`, `Tc2Ti`, `eSHUX`; support levels and "What Rail can see" (U04 R9, Batch 131) `nZUQh`,
+/// `s6Meb`, `Rm5sC`, `zBn1p`.
 @MainActor
 final class IntegrationsWindowController: NSObject, NSWindowDelegate {
     private let service: IntegrationService
@@ -55,12 +56,14 @@ private struct IntegrationsView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(EdgeInsets(top: 2, leading: 14, bottom: 8, trailing: 14))
 
-            ForEach(Array(AgentProvider.allCases.enumerated()), id: \.element) { index, provider in
+            ForEach(Array(ProviderID.allCases.enumerated()), id: \.element) { index, provider in
                 if index > 0 { Rectangle().fill(RailTokens.surfaceBorder).frame(height: 1) }
                 IntegrationRow(provider: provider, service: service)
             }
 
             notes
+
+            CapabilitySection()
         }
         .padding(.bottom, 6)
         .frame(width: 460)
@@ -72,9 +75,9 @@ private struct IntegrationsView: View {
         case .installed(let p, let backup)?:
             Note(kind: .success, title: "\(p.integrationName) hooks installed",
                  message: backup.map { "Backup: \($0)" } ?? "No previous config - nothing to back up.")
-            if p == .codex, service.codexAwaitingApproval {
-                Note(kind: .warning, title: "One more step in Codex",
-                     message: "Codex asks you to trust new hooks. Run codex, type /hooks and approve the \(HookConfigEditor.events.count) SwitchStation hooks.")
+            if service.awaitingApproval.contains(p), let step = p.adapter.hookApprovalStep {
+                Note(kind: .warning, title: "One more step in \(p.displayName)",
+                     message: "\(p.displayName) asks you to trust new hooks. \(step) the \(p.adapter.hookConfig.events.count) SwitchStation hooks.")
             }
         case .uninstalled(let p, let backup)?:
             Note(kind: .success, title: "\(p.integrationName) hooks removed",
@@ -87,12 +90,14 @@ private struct IntegrationsView: View {
             Note(kind: .error, title: "Couldn't write \(path)", message: "\(reason) Nothing was changed.")
         case nil:
             // R8-2 (T-STB-06): installed earlier, still not approved in Codex.
-            if service.codexAwaitingApproval {
-                Note(kind: .warning, title: "Codex isn't using the SwitchStation hooks yet",
-                     message: "Codex hasn't approved them. Run codex, type /hooks and approve the \(HookConfigEditor.events.count) SwitchStation hooks - the Rail shows Codex sessions right after.")
+            ForEach(ProviderID.allCases.filter { service.awaitingApproval.contains($0) }, id: \.self) { p in
+                if let step = p.adapter.hookApprovalStep {
+                    Note(kind: .warning, title: "\(p.displayName) isn't using the SwitchStation hooks yet",
+                         message: "\(p.displayName) hasn't approved them. \(step) the \(p.adapter.hookConfig.events.count) SwitchStation hooks - the Rail shows \(p.displayName) sessions right after.")
+                }
             }
             // R2: an invalid config is explained even before any click.
-            ForEach(AgentProvider.allCases.filter { service.status($0) == .configInvalid }, id: \.self) { p in
+            ForEach(ProviderID.allCases.filter { service.status($0) == .configInvalid }, id: \.self) { p in
                 Note(kind: .error, title: "\(service.displayPath(service.manager(p).configURL.path)) is not valid JSON",
                      message: "SwitchStation won't change it. Fix the file, then click Install again.")
             }
@@ -102,16 +107,20 @@ private struct IntegrationsView: View {
 
 /// `component.integration-row` (`s84fC`).
 private struct IntegrationRow: View {
-    let provider: AgentProvider
+    let provider: ProviderID
     @ObservedObject var service: IntegrationService
 
     var body: some View {
         let status = service.status(provider)
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(provider.integrationName)
-                    .font(RailTokens.font(RailTokens.fsBody, .semibold))
-                    .foregroundStyle(RailTokens.textPrimary)
+                HStack(spacing: 6) {
+                    Text(provider.integrationName)
+                        .font(RailTokens.font(RailTokens.fsBody, .semibold))
+                        .foregroundStyle(RailTokens.textPrimary)
+                    SupportBadge(level: provider.supportLevel)
+                        .help(provider.supportLevel.meaning(agent: provider.displayName))  // R9-2
+                }
                 Text(pathLine)
                     .font(RailTokens.font(RailTokens.fsMeta))
                     .foregroundStyle(RailTokens.textTertiary)
@@ -170,6 +179,145 @@ private struct IntegrationRow: View {
         }
         .buttonStyle(.plain)
         .disabled(status == .configInvalid)  // R1
+    }
+}
+
+/// `component.support-badge` (`dckt5`, U04 R9-1).
+private struct SupportBadge: View {
+    let level: SupportLevel
+
+    var body: some View {
+        Text(level.title)
+            .font(RailTokens.font(10, .semibold))
+            .foregroundStyle(tint)
+            .padding(EdgeInsets(top: 1, leading: 5, bottom: 1, trailing: 5))
+            .background(RoundedRectangle(cornerRadius: 4).fill(tint.opacity(0.12)))
+    }
+
+    private var tint: Color {
+        switch level {
+        case .full: RailTokens.statusInstalled
+        case .partial: RailTokens.stateWarning
+        case .basic: RailTokens.textTertiary
+        }
+    }
+}
+
+/// "What Rail can see" (U04 R9-3..5, `Rm5sC`): closed by default, a column per provider, notes for every cell
+/// that is not reliable, legend, then the planned providers.
+private struct CapabilitySection: View {
+    @State private var open = false
+    private let providers = ProviderID.allCases
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(RailTokens.surfaceBorder).frame(height: 1)
+            Button { open.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(RailTokens.textSecondary)
+                        .frame(width: 12)
+                    Text("What Rail can see")
+                        .font(RailTokens.font(12, .medium))
+                        .foregroundStyle(RailTokens.textPrimary)
+                    Spacer()
+                }
+                .padding(EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if open { table }
+
+            HStack(spacing: 6) {
+                Text("Planned:")
+                    .foregroundStyle(RailTokens.textTertiary)
+                Text(ProviderRegistry.planned.joined(separator: " · "))
+                    .foregroundStyle(RailTokens.textSecondary)
+            }
+            .font(RailTokens.font(RailTokens.fsMeta))
+            .padding(EdgeInsets(top: 8, leading: 14, bottom: 6, trailing: 14))
+        }
+    }
+
+    private var table: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            row {
+                Text("").frame(maxWidth: .infinity)
+            } cells: { p in
+                Text(p.integrationName).font(RailTokens.font(10, .semibold)).foregroundStyle(RailTokens.textTertiary)
+            }
+            ForEach(CapabilityProfile.Item.allCases, id: \.self) { item in
+                row {
+                    Text(item.title)
+                        .font(RailTokens.font(RailTokens.fsMeta))
+                        .foregroundStyle(RailTokens.textSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } cells: { p in
+                    SupportMark(support: p.adapter.profile[item])
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(notes, id: \.self) { note in
+                    Text(note)
+                        .font(RailTokens.font(10))
+                        .foregroundStyle(RailTokens.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 10) {
+                    ForEach([CapabilityProfile.Support.reliable, .partial, .unavailable], id: \.self) { s in
+                        HStack(spacing: 4) {
+                            SupportMark(support: s, size: 9)
+                            Text(s.title).font(RailTokens.font(10)).foregroundStyle(RailTokens.textTertiary)
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
+            .padding(EdgeInsets(top: 8, leading: 0, bottom: 4, trailing: 0))
+        }
+        .padding(EdgeInsets(top: 0, leading: 14, bottom: 4, trailing: 14))
+    }
+
+    /// 96 pt for two providers (`Rm5sC`); narrower as providers are added, so the labels keep their width.
+    private var columnWidth: CGFloat { providers.count <= 2 ? 96 : max(64, 240 / CGFloat(providers.count)) }
+
+    private var notes: [String] {
+        providers.flatMap { p in CapabilityProfile.Item.allCases.compactMap { p.adapter.profile.notes[$0] } }
+    }
+
+    private func row<Label: View, Cell: View>(@ViewBuilder _ label: () -> Label,
+                                               @ViewBuilder cells: @escaping (ProviderID) -> Cell) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                label()
+                ForEach(providers, id: \.self) { p in cells(p).frame(width: columnWidth) }
+            }
+            .padding(.vertical, 5)
+            Rectangle().fill(RailTokens.surfaceBorder).frame(height: 1)
+        }
+    }
+}
+
+private struct SupportMark: View {
+    let support: CapabilityProfile.Support
+    var size: CGFloat = 11
+
+    var body: some View {
+        switch support {
+        case .reliable:
+            Image(systemName: "checkmark").font(.system(size: size, weight: .semibold)).foregroundStyle(RailTokens.statusInstalled)
+                .help("Reliable")
+        case .partial:
+            Image(systemName: "circle.lefthalf.filled").font(.system(size: size, weight: .semibold)).foregroundStyle(RailTokens.stateWarning)
+                .help("Partial")
+        case .unavailable:
+            Image(systemName: "minus").font(.system(size: size, weight: .semibold)).foregroundStyle(RailTokens.textTertiary)
+                .help("Not available")
+        }
     }
 }
 

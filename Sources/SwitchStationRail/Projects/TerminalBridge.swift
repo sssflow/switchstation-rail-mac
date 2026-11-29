@@ -48,7 +48,7 @@ final class TerminalBridge: ObservableObject {
     /// Column → the Mission it coordinates (from the snapshot's badge), so the Mission binds to the AgentSession.
     /// Sent on every rebind: a column whose agent was not known yet binds on a later pass (duplicates are no-ops).
     var onMissionColumns: ([UUID: String]) -> Void = { _ in }
-    var agentSessionID: (AgentProvider, String) -> SwitchStationSessionID? = { _, _ in nil }
+    var agentSessionID: (ProviderID, String) -> SwitchStationSessionID? = { _, _ in nil }
     /// Root of an open workspace, for projects not in the registry.
     func workspaceRoot(projectID: UUID) -> String? { workspaces[projectID]?.rootPath }
 
@@ -68,6 +68,8 @@ final class TerminalBridge: ObservableObject {
     /// an update (menu bar line, ABOUT row, `.pen` 122a `j9xrl` / `teOtL`).
     @Published private(set) var protocolStatus: LocalProtocol.Status = .unknown
     var workspaceOutdated: Bool { protocolStatus == .incompatible(peerOutdated: true) }
+    /// ADR-085: the newer Rail Workspace found (U05 / U10 / U02 §4upd). Cleared whenever Workspace goes away.
+    let update = RailUpdateModel()
 
     static var handshake: LocalProtocol.Handshake {
         LocalProtocol.Handshake(product: .rail,
@@ -156,7 +158,7 @@ final class TerminalBridge: ObservableObject {
         for (id, chain) in ancestry where sessions[id] != nil {
             if let ref = TerminalRef.resolve(ancestry: chain, in: open) { next[id] = ref }
         }
-        bindCodex(into: &next, open: open)
+        bindByProcess(into: &next, open: open)
         // A column the next Workspace may take over (Session Host, ADR-056 §6) keeps its session bound meanwhile:
         // ending it here would drop the agent the new Workspace attaches to (smoke 2026-11-18).
         for (id, ref) in bindings where next[id] == nil && sessions[id] != nil && kept.pending(ref.terminalID) { next[id] = ref }
@@ -173,22 +175,23 @@ final class TerminalBridge: ObservableObject {
         }
     }
 
-    /// Codex sessions bound by their column's `codex` process (ADR-020 Am. 1), and the last outcome logged.
-    private var codexFallback: [String: TerminalRef] = [:]
-    private var codexNoted: [String: CodexColumnFallback.Outcome] = [:]
+    /// Sessions bound by their column's agent process (Codex, ADR-020 Am. 1), and the last outcome logged.
+    private var processFallback: [String: TerminalRef] = [:]
+    private var processNoted: [String: ColumnProcessFallback.Outcome] = [:]
     /// When each session's latest hook event came: the focused column counts only right after one.
     private var lastEvent: [String: Date] = [:]
     /// Latest hook event of each session, for `TerminalAgent.settling` (subagents keep sending after Stop).
     private var lastActivity: [String: Date] = [:]
     static let focusWindow: TimeInterval = 2
 
-    /// Codex 0.164+ runs hooks under its shared app-server daemon: `anc` never reaches the column. A Codex
-    /// session left unbound goes to the one column of its project running `codex` (pid / name only).
-    private func bindCodex(into next: inout [String: TerminalRef], open: [WorkspaceSnapshot]) {
-        let waiting = sessions.values.filter { $0.provider == .codex && next[$0.id] == nil }
+    /// Providers that run hooks under a shared daemon (Codex 0.164+ app-server, ADR-079): `anc` never reaches the
+    /// column. A session of theirs left unbound goes to the one column of its project running the agent's process
+    /// (pid / name only).
+    private func bindByProcess(into next: inout [String: TerminalRef], open: [WorkspaceSnapshot]) {
+        let waiting = sessions.values.filter { $0.provider.capabilities.hooksShareDaemon && next[$0.id] == nil }
         guard !waiting.isEmpty, !open.isEmpty else {
-            codexFallback = [:]
-            codexNoted = codexNoted.filter { sessions[$0.key] != nil }
+            processFallback = [:]
+            processNoted = processNoted.filter { sessions[$0.key] != nil }
             lastEvent = lastEvent.filter { sessions[$0.key] != nil }
             return
         }
@@ -203,34 +206,42 @@ final class TerminalBridge: ObservableObject {
                 }
             }
         }
-        let shells = ProcessTable.shells(running: CodexColumnFallback.processName, among: Set(refByShell.keys),
-                                         in: ProcessTable.snapshot())
-        let running = shells.compactMap { refByShell[$0] }.map { CodexColumnFallback.Candidate(ref: $0.0, root: $0.1) }
+        let table = ProcessTable.snapshot()
+        var runningByProvider: [ProviderID: [ColumnProcessFallback.Candidate]] = [:]
+        for provider in Set(waiting.map(\.provider)) {
+            let shells = provider.capabilities.agentProcessNames.reduce(into: Set<Int32>()) {
+                $0.formUnion(ProcessTable.shells(running: $1, among: Set(refByShell.keys), in: table))
+            }
+            runningByProvider[provider] = shells.compactMap { refByShell[$0] }
+                .map { ColumnProcessFallback.Candidate(ref: $0.0, root: $0.1) }
+        }
         var kept: [String: TerminalRef] = [:]
         let now = Date()
         // Sticky ones first, so a new session never takes a column that keeps its own.
-        let ordered = waiting.sorted { (codexFallback[$0.id] != nil ? 0 : 1, $0.id) < (codexFallback[$1.id] != nil ? 0 : 1, $1.id) }
+        let ordered = waiting.sorted { (processFallback[$0.id] != nil ? 0 : 1, $0.id) < (processFallback[$1.id] != nil ? 0 : 1, $1.id) }
         for session in ordered {
-            let occupied = Set(next.filter { $0.key != session.id && sessions[$0.key]?.provider == .codex }.values)
+            let occupied = Set(next.filter { $0.key != session.id && sessions[$0.key]?.provider == session.provider }.values)
             let recent = lastEvent[session.id].map { now.timeIntervalSince($0) < Self.focusWindow } ?? false
-            let outcome = CodexColumnFallback.resolve(cwd: (session.cwd ?? session.scopeRoot).map(Self.realPath),
-                                                      previous: codexFallback[session.id], running: running,
-                                                      focused: recent ? focused : [], occupied: occupied)
+            let outcome = ColumnProcessFallback.resolve(cwd: (session.cwd ?? session.scopeRoot).map(Self.realPath),
+                                                        previous: processFallback[session.id],
+                                                        running: runningByProvider[session.provider] ?? [],
+                                                        focused: recent ? focused : [], occupied: occupied)
             if case .bound(let ref) = outcome {
                 next[session.id] = ref
                 kept[session.id] = ref
             }
-            if codexNoted[session.id] != outcome {
-                codexNoted[session.id] = outcome
+            if processNoted[session.id] != outcome {
+                processNoted[session.id] = outcome
+                let p = session.provider.rawValue
                 switch outcome {
-                case .bound: AppLog.write("codex s=\(SessionTag.short(session.id)) bound by column process")
-                case .ambiguous(let n): AppLog.write("codex s=\(SessionTag.short(session.id)) not bound - \(n) columns run codex")
+                case .bound: AppLog.write("\(p) s=\(SessionTag.short(session.id)) bound by column process")
+                case .ambiguous(let n): AppLog.write("\(p) s=\(SessionTag.short(session.id)) not bound - \(n) columns run \(p)")
                 case .none: break
                 }
             }
         }
-        codexFallback = kept
-        codexNoted = codexNoted.filter { sessions[$0.key] != nil }
+        processFallback = kept
+        processNoted = processNoted.filter { sessions[$0.key] != nil }
         lastEvent = lastEvent.filter { sessions[$0.key] != nil || now.timeIntervalSince($0.value) < Self.focusWindow }
     }
 
@@ -301,6 +312,7 @@ final class TerminalBridge: ObservableObject {
     private var livenessTimer: Timer?
 
     func start() {
+        update.onInstall = { [weak self] version in self?.installRailUpdate(version: version) }
         let listener = IPCListener<TerminalToCore>(path: IPCPaths.core, onMessage: { message in
             Task { @MainActor [weak self] in self?.handle(message) }
         }, onReject: { reason in AppLog.write("terminal ipc reject: \(reason)") })
@@ -357,6 +369,7 @@ final class TerminalBridge: ObservableObject {
             closeColumns(workspaces.values.flatMap { $0.terminals.map(\.id) })
             workspaces = [:]
             hubIsKey = false
+            update.workspaceGone()
         case .resync:
             AppLog.write("terminal back - resync")
             send(.resync)
@@ -395,10 +408,15 @@ final class TerminalBridge: ObservableObject {
             }
         }
         switch message {
+        case .railUpdate(let status):
+            // ADR-085: version strings only; the Rail never goes online to check them.
+            update.receive(status)
+            AppLog.write("rail update: \(status.map { "\($0.version) \($0.phase.rawValue)\($0.required ? " required" : "")" } ?? "none")")
         case .handshake(let peer):
             guard peer.product == .workspace else { return }
             protocolStatus = LocalProtocol.negotiate(local: Self.handshake, peer: peer)
             AppLog.write("workspace protocol: \(protocolStatus)")
+            if protocolStatus.isIncompatible { update.workspaceGone() } else { update.workspaceHandshake(version: peer.appVersion) }
         case .hello(let pid, _):
             liveness.hello(pid: pid)
             // A Workspace before v2 says only hello: protocol 1 until its handshake (if any) arrives.
@@ -426,6 +444,7 @@ final class TerminalBridge: ObservableObject {
                 closeColumns(workspaces.values.flatMap { $0.terminals.map(\.id) })
                 workspaces = [:]
                 hubIsKey = false
+                update.workspaceGone()
             case .ignore:
                 AppLog.write("goodbye ignored: not the Workspace that said hello")
             case .verify:
@@ -474,6 +493,21 @@ final class TerminalBridge: ObservableObject {
                                                        detached: snapshot.detached && (old?.detached ?? true))
         }
         if next != presence { presence = next }
+    }
+
+    // MARK: Rail update (ADR-085)
+
+    /// R-RUP-1: Workspace downloads, verifies and installs the offer it sent, then quits and reopens the Rail.
+    /// Without a listening Workspace there is nothing to install it: the download page opens instead (ADR-084).
+    private func installRailUpdate(version: String) {
+        guard IPCSender.isListening(at: IPCPaths.terminal) else {
+            AppLog.write("rail update: Workspace not listening - opening the download page")
+            update.workspaceGone()
+            NSWorkspace.shared.open(RailBranding.updates)
+            return
+        }
+        AppLog.write("rail update: asking Workspace to install \(version)")
+        send(.installRailUpdate(version: version))
     }
 
     // MARK: Opening (T-IPC-03 / T-IPC-04)

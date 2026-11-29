@@ -8,15 +8,28 @@ struct ExpandedRailView<List: View>: View {
     let accessibilityTrusted: Bool
     let actions: RailActions
     @ObservedObject var layout: RailLayoutModel
+    /// ADR-085 (U02 §4upd): the required-update banner.
+    @ObservedObject var update: RailUpdateModel
     @ViewBuilder let list: () -> List
+    @Environment(\.superFocusMute) private var superFocus
 
     var body: some View {
         VStack(spacing: 0) {
-            RailHeader(mode: mode, setMode: actions.setDisplayMode,
-                       collapse: actions.collapse)
-                .measure(.header, into: layout)
+            VStack(spacing: 0) {
+                RailHeader(mode: mode, setMode: actions.setDisplayMode,
+                           collapse: actions.collapse)
+                // ADR-080 SF-3 (`nsd4k`): the focus strip, part of the fixed header.
+                if let focus = superFocus.focus {
+                    SuperFocusStrip(focus: focus, end: actions.endSuperFocus)
+                }
+            }
+            .measure(.header, into: layout)
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
+                    // U02 §4upd `P486ld`: stacks with the Accessibility banner; blocks nothing.
+                    if let banner = update.state.banner(railVersion: RailBranding.version) {
+                        RailUpdateBanner(banner: banner, install: update.install)
+                    }
                     if !accessibilityTrusted {
                         AccessibilityBanner(open: actions.openAccessibilitySettings)
                     }
@@ -138,6 +151,44 @@ struct EmptyRailState: View {
     }
 }
 
+/// U02 §4upd (ADR-085, `P486ld` right): Rail below Workspace's minimum version. `notice-info` fill and border.
+private struct RailUpdateBanner: View {
+    let banner: RailUpdateState.Banner
+    let install: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "arrow.down.circle")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(RailTokens.stateWorking)
+                .frame(width: 14, height: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(banner.title)
+                    .font(RailTokens.font(12, .semibold))
+                    .foregroundStyle(RailTokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(banner.detail)
+                    .font(RailTokens.font(RailTokens.fsMeta))
+                    .foregroundStyle(RailTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if banner.canInstall {
+                    Button(action: install) {
+                        Text("Update Rail…")
+                            .font(RailTokens.font(RailTokens.fsMeta, .semibold))
+                            .foregroundStyle(RailTokens.stateWorking)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+        .background(RoundedRectangle(cornerRadius: RailTokens.radiusRow).fill(RailTokens.noticeInfoBg))
+        .overlay(RoundedRectangle(cornerRadius: RailTokens.radiusRow).strokeBorder(RailTokens.noticeInfoBorder, lineWidth: 1))
+        .padding(EdgeInsets(top: 0, leading: 8, bottom: 6, trailing: 8))
+    }
+}
+
 /// WIN-06 banner (`e4qze` › "AX Banner"). Disappears as soon as trust is granted (U02 R4).
 private struct AccessibilityBanner: View {
     let open: () -> Void
@@ -152,7 +203,9 @@ private struct AccessibilityBanner: View {
                 Text("Window access unavailable")
                     .font(RailTokens.font(12, .semibold))
                     .foregroundStyle(RailTokens.textPrimary)
-                Text("Rows open the app only. Grant Accessibility to return to the exact window.")
+                // U02 §4rel (Batch 12b): an entry left by an older build stays on in System Settings but no
+                // longer counts for a build with a new signature.
+                Text("Rows open the app only. Grant Accessibility to return to the exact window.\nAlready on but this stays? In the list, select \(RailBranding.appName) and click the − button below the list to remove it. Then click Open Accessibility Settings… here and turn Rail on again.")
                     .font(RailTokens.font(RailTokens.fsMeta))
                     .foregroundStyle(RailTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

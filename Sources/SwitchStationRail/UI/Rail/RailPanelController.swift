@@ -107,6 +107,8 @@ final class RailPanelController {
     private var holdPositionUntil = Date.distantPast
 
     private let popover: ProjectPopoverController
+    /// ADR-080: "Leave Super Focus?" and the recap.
+    private let superFocusPanel: SuperFocusPanelController
     /// R-APP-012: the Rail's own tooltip beside dock icons.
     private var tooltip: RailTooltipController!
     private var hostMenu: HostMenu?
@@ -126,6 +128,7 @@ final class RailPanelController {
     init(environment: AppEnvironment) {
         self.environment = environment
         popover = ProjectPopoverController(environment: environment)
+        superFocusPanel = SuperFocusPanelController(clock: environment.superFocus.clock)
         iconPicker = IconPickerWindowController(environment: environment)
         let inert = ProjectActions(click: { _, _ in }, togglePin: { _ in }, pin: { _, _ in }, changeIcon: { _ in },
                                    resetIcon: { _ in }, revealInFinder: { _ in })
@@ -134,6 +137,7 @@ final class RailPanelController {
                                 icons: environment.icons, notifications: environment.notificationSettings,
                                 permission: environment.notificationPermission,
                                 terminal: environment.terminal,
+                                superFocus: environment.superFocus,
                                 actions: RailActions(expand: {}, collapse: {}, switchTo: { _ in },
                                                      move: { _, _, _ in }, markDone: { _ in }, markStillWorking: { _ in },
                                                      remove: { _ in }, openAccessibilitySettings: {},
@@ -158,6 +162,8 @@ final class RailPanelController {
         layout.objectWillChange.sink { [weak self] in self?.scheduleRelayout() }.store(in: &cancellables)
         environment.projectSettings.objectWillChange.sink { [weak self] in self?.scheduleRelayout() }.store(in: &cancellables)
         environment.icons.objectWillChange.sink { [weak self] in self?.scheduleRelayout() }.store(in: &cancellables)
+        environment.superFocus.objectWillChange.sink { [weak self] in self?.scheduleRelayout() }.store(in: &cancellables)
+        environment.superFocus.onRecap = { [weak self] recap in self?.showSuperFocusRecap(recap) }
         popover.onSwitch = { [weak self] id in self?.switchToSession(id) }
         popover.onOpenTerminal = { [weak self] root in self?.openInTerminal(root) }
         // Diagnostic (MOVE-01 smoke): log any panel move we did not ask for.
@@ -259,6 +265,11 @@ final class RailPanelController {
 
     /// HUD-06 / U07 R3: return to the window; collapse unless "Keep Rail open" is on (U10 R5).
     private func switchToSession(_ id: String) {
+        // ADR-080 SF-5: a session of a grey project asks before leaving the focus.
+        if let session = environment.store.sessions[id], environment.superFocus.mutes(session) {
+            confirmLeaveSuperFocus(anchor: frame) { [weak self] in self?.switchToSession(id) }
+            return
+        }
         environment.actions.switchTo(id)
         if !environment.projectSettings.keepRailOpenAfterSwitch { setExpanded(false, reason: "switch") }
     }
@@ -301,9 +312,16 @@ final class RailPanelController {
                 setInactive: { [weak self] key in
                     self?.environment.registry.setInactive(root: key)
                     AppLog.write("project set inactive")
-                }
+                },
+                superFocus: { [weak self] project, minutes in
+                    self?.popover.close()
+                    self?.superFocusPanel.close()
+                    self?.environment.superFocus.start(project, minutes: minutes)
+                },
+                endSuperFocus: { [weak self] in self?.environment.superFocus.end(.stopped) }
             ),
-            openHub: { [weak self] in self?.openHub() }
+            openHub: { [weak self] in self?.openHub() },
+            endSuperFocus: { [weak self] in self?.environment.superFocus.end(.stopped) }
         )
     }
 
@@ -329,6 +347,13 @@ final class RailPanelController {
     // MARK: project clicks (U06 §5, U08 R5, U10 R2)
 
     private func clickProject(_ project: Project, frame: CGRect) {
+        // ADR-080 SF-5: a grey project asks first; Switch Project ends the focus, then the click goes through.
+        if environment.superFocus.mutes(projectKey: project.key) {
+            confirmLeaveSuperFocus(anchor: screenRect(fromHosting: frame)) { [weak self] in
+                self?.clickProject(project, frame: frame)
+            }
+            return
+        }
         let action = ProjectGrouping.clickAction(for: project, directOpen: environment.projectSettings.projectDirectOpen,
                                                  inWorkspace: Set(environment.terminal.bindings.keys))
         AppLog.write("project click \(SessionTag.short(project.id)) sessions=\(project.sessionCount) windows=\(project.distinctWindowCount) → \(action)")
@@ -340,6 +365,29 @@ final class RailPanelController {
         case .showSessions: popover.toggle(projectID: project.id, anchor: screenRect(fromHosting: frame))
         case .none: break
         }
+    }
+
+    // MARK: Super Focus (ADR-080)
+
+    private func confirmLeaveSuperFocus(anchor: CGRect, then proceed: @escaping () -> Void) {
+        guard let focus = environment.superFocus.focus else { proceed(); return }
+        popover.close()
+        superFocusPanel.showLeave(focus: focus, anchor: anchor, stay: {
+            AppLog.write("super focus kept (leave cancelled)")
+        }, switchProject: { [weak self] in
+            self?.environment.superFocus.end(.switched)
+            proceed()
+        })
+    }
+
+    private func showSuperFocusRecap(_ recap: SuperFocusRecap) {
+        let last = environment.superFocus.lastEnded
+        superFocusPanel.showRecap(recap, railFrame: frame, focusAgain: { [weak self] in
+            guard let last else { return }
+            self?.environment.superFocus.focusAgain(projectKey: last.projectKey, name: last.projectName)
+        }, review: { [weak self] in
+            self?.setExpanded(true, reason: "super focus recap")
+        })
     }
 
     /// T-HUB-08: Rail → Hub. Collapses like opening a project does.

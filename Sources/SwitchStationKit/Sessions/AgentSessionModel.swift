@@ -17,7 +17,17 @@ public struct SwitchStationSessionID: Hashable, Codable, Sendable, CustomStringC
     }
 }
 
-public enum AgentSessionProvider: String, Codable, Sendable { case claude, codex, other }
+/// The agent behind a session. Rail adapters beyond Claude / Codex (ADR-077) are written as `other`, and an
+/// unknown value read from a file or a newer peer decodes as `other` instead of failing the whole registry or
+/// IPC message (Batch 129 coupling report §2.3).
+public enum AgentSessionProvider: String, Codable, Sendable {
+    case claude, codex, other
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = AgentSessionProvider(rawValue: raw) ?? .other
+    }
+}
 
 /// How a provider session started, as the SessionStart hook reports it (`source`).
 public enum ProviderStartSource: String, Codable, Sendable { case startup, resume, clear, compact, unknown }

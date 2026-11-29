@@ -5,9 +5,9 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 It has no third-party package dependencies.
 
 The names "SwitchStation", "SwitchStation Rail", "SwitchStation Workspace" and
-"SwitchStation Remote", and the app icon, menu bar icons and family icon in
-Resources/, are trademarks of SSS Flow. They are not licensed under the Apache
-License; see TRADEMARKS.md.
+"SwitchStation Remote", the app icon, menu bar icons and family icon in
+Resources/, and the app icon in docs/images/logo.png are trademarks of SSS Flow.
+They are not licensed under the Apache License; see TRADEMARKS.md.
 
 This repository is generated from SSS Flow's source by an exporter. The source
 commits it was generated from are recorded in OSS_SOURCE.json.

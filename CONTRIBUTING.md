@@ -2,6 +2,8 @@
 
 Thank you for helping. This repository works a little differently from most, so please read this first.
 
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## How this repository is made
 
 SwitchStation Rail is developed in a private SSS Flow repository that it shares with other SwitchStation apps.
@@ -13,9 +15,10 @@ The history here is its own. It does not contain the private commits.
 
 ## Issues
 
-Bug reports and ideas are welcome as GitHub issues. Please include your macOS version, the Rail version
-(Settings > About), whether you use Claude Code, Codex or both, and the app the agent runs in. Do not paste
-prompts, transcripts or anything private. For security issues, see [SECURITY.md](SECURITY.md) instead.
+Bug reports and ideas are welcome as GitHub issues; the issue forms ask for what we need. Please include your
+macOS version, the Rail version (Settings > About), whether you use Claude Code, Codex or both, and the app the
+agent runs in. Do not paste prompts, transcripts or anything private. For security issues, see
+[SECURITY.md](SECURITY.md) instead.
 
 ## Pull requests
 
@@ -50,7 +53,8 @@ when a change is ported into the private source.
 - **No network.** The Rail, the hook bridge and the core never connect to the internet. Changes that add network
   code will not be accepted, and the exporter would refuse them anyway.
 - **The hook bridge stays harmless.** It always exits with status 0, prints nothing (Claude Code and Codex can
-  feed hook output to the model), never executes anything from the payload and never relaunches the app.
+  feed hook output to the model) except the empty JSON reply `{}` an agent requires (Antigravity), which never
+  makes a decision, never executes anything from the payload and never relaunches the app.
 - **No private data.** No prompt, reply, transcript or file content is stored, logged or sent. Logs use the
   short session tag, not ids or paths, in release builds.
 - **Never touch your real config in tests.** Tests use temporary folders as the home directory. A debug build
@@ -62,18 +66,34 @@ when a change is ported into the private source.
 Some comments in the code mention internal ids, such as `ADR-nnn`, `Batch nnn`, `U04` or short design frame ids. They point to SSS
 Flow's private design notes. You do not need them, and your changes do not need to add them.
 
-## Working on the code
+## Development setup
+
+You need macOS 14 or later and Swift 6.0 or later: Xcode, or only the Command Line Tools
+(`xcode-select --install`). There are no third-party package dependencies, so there is nothing else to install.
 
 ```bash
+git clone https://github.com/sssflow/switchstation-rail-mac.git
+cd switchstation-rail-mac
 swift build                    # development build (data in ~/Library/Application Support/SwitchStationDev)
-swift test                     # Swift Testing suites
 swift run SwitchStationRail    # run the development Rail; it never touches an installed Rail
 scripts/send-test-event.sh claude Stop my-session "$PWD"   # fake hook event into the running Rail
 scripts/bundle.sh              # stable app bundle in dist/
 ```
 
 The development build installs its own hook entries (marked `--channel dev`) from its Integrations window. Remove
-them there with Uninstall Integration when you are done.
+them there with Uninstall Integration when you are done. `send-test-event.sh` sends to the development Rail by
+default; set `RAIL_TEST_CHANNEL=stable` to send to an installed Rail through the hook in `dist/`.
+
+## Tests
+
+```bash
+swift test
+```
+
+The suites use [Swift Testing](https://github.com/swiftlang/swift-testing) (`import Testing`), not XCTest, so
+they also run with only the Command Line Tools. Most logic lives in `SwitchStationCore` and the kit, without
+AppKit, so it can be tested without a window server. Please add a test with every fix or feature: session state
+rules, hook packet parsing and the config editing code in particular are covered closely.
 
 ## License
 

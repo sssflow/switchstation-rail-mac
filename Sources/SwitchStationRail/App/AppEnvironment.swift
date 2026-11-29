@@ -26,11 +26,17 @@ final class AppEnvironment {
     let notificationPermission: NotificationPermissionService
     let speech: SpeechAnnouncer
     let notifications: NotificationCoordinator
+    /// ADR-080: one project keeps the Rail's attention for a while; the others are shown grey and silent.
+    let superFocus: SuperFocusController
     /// Settings (U10) opens from the Rail and the menu bar. ADR-071: no license, trial or offer on the Rail.
     let settingsWindow: SettingsWindowController
+    /// U28: the Welcome window (first launch, and Welcome to Rail… in the menu bar).
+    private(set) lazy var welcome = RailWelcome(environment: self)
 
     init(preferences: AppPreferences = AppPreferences()) {
         self.preferences = preferences
+        // U28 R2: a new install starts in Project mode, an earlier one keeps State. Before ProjectSettings reads it.
+        if let mode = preferences.settleDisplayModeDefault() { AppLog.write("display mode default: \(mode.rawValue)") }
         self.accessibility = AccessibilityService()
         self.store = SessionStore()
         self.dispatcher = EventDispatcher(store: store, windowCapture: AXWindowCapture(accessibility: accessibility))
@@ -59,14 +65,26 @@ final class AppEnvironment {
         self.notificationSettings = NotificationSettings(preferences: preferences)
         self.notificationPermission = NotificationPermissionService()
         self.speech = SpeechAnnouncer()
+        self.superFocus = SuperFocusController(preferences: preferences)
+        superFocus.projectKey = { [projectSettings, terminal] session in
+            ProjectScope.effectiveKey(session.projectKey, pinned: projectSettings.railPinned,
+                                      workspaceRoots: Array(terminal.presence.keys))
+        }
+        superFocus.projects = { [store, projectSettings, terminal] in
+            ProjectGrouping.projects(sessions: store.visibleSessions.values, pinned: projectSettings.railPinned,
+                                     terminals: terminal.presence, names: projectSettings.projectNames)
+        }
         self.notifications = NotificationCoordinator(settings: notificationSettings, permission: notificationPermission,
-                                                     speech: speech, focus: focus, actions: actions,
+                                                     speech: speech, focus: focus, superFocus: superFocus, actions: actions,
                                                      identity: BannerIdentity(store: store, projectSettings: projectSettings,
                                                                               icons: icons))
+        // U28 / U12: once the Welcome asked (R6), the first banner no longer asks for permission by itself.
+        notifications.asksForPermissionInContext = { [preferences] in !preferences.welcomeShown }
         dispatcher.onTransition = { [notifications] in notifications.handle($0) }
         self.settingsWindow = SettingsWindowController(settings: projectSettings, notifications: notificationSettings,
                                                        permission: notificationPermission, speech: speech,
-                                                       workspaceInstalled: { [terminal] in terminal.isInstalled })
+                                                       workspaceInstalled: { [terminal] in terminal.isInstalled },
+                                                       update: terminal.update)
         settingsWindow.openWorkspace = { [terminal] in terminal.openHub() }
         settingsWindow.workspaceOutdated = { [terminal] in terminal.workspaceOutdated }
         // U02 R4: when Accessibility comes back, rows stop warning without a restart or a click.

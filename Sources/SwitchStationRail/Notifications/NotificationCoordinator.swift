@@ -13,18 +13,23 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     private let permission: NotificationPermissionService
     private let speech: SpeechAnnouncer
     private let focus: FocusTracker
+    private let superFocus: SuperFocusController
     private let actions: SessionActions
     private let identity: BannerIdentity
     private var cancellables: Set<AnyCancellable> = []
     /// Banner click waiting for our own activation (see `route`).
     private var pendingClickID: String?
+    /// The first banner may show the system prompt itself. Off once the Welcome has run (U28 R6 made the choice):
+    /// without permission the banner is then simply not shown.
+    var asksForPermissionInContext: () -> Bool = { true }
 
     init(settings: NotificationSettings, permission: NotificationPermissionService, speech: SpeechAnnouncer,
-         focus: FocusTracker, actions: SessionActions, identity: BannerIdentity) {
+         focus: FocusTracker, superFocus: SuperFocusController, actions: SessionActions, identity: BannerIdentity) {
         self.settings = settings
         self.permission = permission
         self.speech = speech
         self.focus = focus
+        self.superFocus = superFocus
         self.actions = actions
         self.identity = identity
         super.init()
@@ -38,9 +43,38 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     /// Called by the dispatcher after every applied lifecycle event.
     func handle(_ transition: SessionTransition) {
         guard let session = transition.after, NotificationPolicy.kind(for: transition) != nil else { return }
+        // ADR-080 SF-3: during Super Focus every other project is silent - no banner, no voice, Waiting included.
+        // The state change itself already happened in the store; only its announcement is dropped.
+        if superFocus.mutes(session) {
+            AppLog.write("notify s=\(SessionTag.short(session.id)) suppressed (super focus)")
+            return
+        }
         let windowActive = focus.isWindowFocused(session)
-        let announcements = NotificationPolicy.announcements(for: transition, channels: settings.channels,
+        var announcements = NotificationPolicy.announcements(for: transition, channels: settings.channels,
                                                              windowActive: windowActive)
+        // ADR-080 Am. 1 (SF-9): in Super Focus the focused project's session comes forward instead of a banner.
+        let now = Date()
+        let decision = SuperFocusBringForward.decide(
+            kind: NotificationPolicy.kind(for: transition), channels: settings.channels,
+            enabled: settings.superFocusBringForward, focusedProject: superFocus.isActive,
+            hasWindow: session.binding != nil || actions.hostsInWorkspace(session.id), windowActive: windowActive,
+            lastBroughtForward: superFocus.lastBroughtForward, now: now)
+        switch decision {
+        case .announceAsUsual:
+            break
+        case .bringForward:
+            let result = actions.switchTo(session.id)
+            if result == .noBinding || result.isFailure {
+                AppLog.write("notify s=\(SessionTag.short(session.id)) bring forward failed (\(result)) → banner")
+            } else {
+                superFocus.lastBroughtForward = now
+                announcements.removeAll { $0.channel == .banner }
+                AppLog.write("notify s=\(SessionTag.short(session.id)) brought forward (super focus) \(result)")
+            }
+        case .speakOnly:
+            announcements.removeAll { $0.channel == .banner }
+            AppLog.write("notify s=\(SessionTag.short(session.id)) speak only (super focus, quiet window)")
+        }
         if windowActive {
             AppLog.write("notify s=\(SessionTag.short(session.id)) suppressed (window active)")
         }
@@ -72,9 +106,9 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         let request = UNNotificationRequest(identifier: "session:\(session.id)", content: content, trigger: nil)
         let tag = SessionTag.short(session.id)
         Task {
-            // The first banner asks for permission in context (decision recorded in REPORT).
+            // Before the Welcome existed the first banner asked in context; after it ran (U28 R6) it never asks.
             var status = await permission.currentStatus()
-            if status == .notDetermined { status = await permission.request() }
+            if status == .notDetermined, asksForPermissionInContext() { status = await permission.request() }
             guard status == .authorized else {
                 AppLog.write("notify s=\(tag) banner skipped (permission \(status.rawValue))")
                 return

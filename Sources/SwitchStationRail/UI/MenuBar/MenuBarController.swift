@@ -1,4 +1,6 @@
 import AppKit
+import Combine
+import SwiftUI
 import SwitchStationKitUI
 import SwitchStationCore
 
@@ -13,6 +15,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var settingsWindow: SettingsWindowController { environment.settingsWindow }
     private lazy var integrationsWindow = IntegrationsWindowController(service: environment.integrations)
     private let fitToast = FitToastController()
+    /// U05 R-RUP-1: blue dot on the status item while a Rail update can be installed.
+    private let updateDot = StatusItemDot()
+    private var updateObserver: AnyCancellable?
 
     init(environment: AppEnvironment, rail: RailPanelController, trackingAvailable: Bool) {
         self.environment = environment
@@ -30,6 +35,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
+        if let button = statusItem.button {
+            updateDot.translatesAutoresizingMaskIntoConstraints = false
+            updateDot.isHidden = true
+            button.addSubview(updateDot)
+            NSLayoutConstraint.activate([
+                updateDot.widthAnchor.constraint(equalToConstant: StatusItemDot.diameter),
+                updateDot.heightAnchor.constraint(equalToConstant: StatusItemDot.diameter),
+                updateDot.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -1),
+                updateDot.topAnchor.constraint(equalTo: button.topAnchor, constant: 2),
+            ])
+        }
+        updateObserver = environment.terminal.update.$state
+            .map(\.showsDot).removeDuplicates()
+            .sink { [weak self] shows in self?.updateDot.isHidden = !shows }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -37,12 +56,28 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
 
         info(menu, RailBranding.appName)
+        // U05 §4upd (ADR-085, `NL1ta` / `P486ld`): a newer Rail found by Workspace, right under the title.
+        addUpdateItems(menu)
         // ABOUT-01 (U05 §4l `FceQ0`): first item, like "About …" in every app menu (Workspace too).
         action(menu, "About \(RailBranding.appName)", #selector(showAbout))
+        // U28 R-WEL-2: reopen the Welcome.
+        action(menu, "Welcome to Rail…", #selector(showWelcome))
         menu.addItem(.separator())
         // T-HUB-09 (ADR-024, U05 `os6bT`): every mode, only when Workspace is installed.
         if HubEntryRules.showsInMenu(workspaceInstalled: environment.terminal.isInstalled) {
             action(menu, "Open Hub", #selector(openHub))
+            menu.addItem(.separator())
+        }
+        // ADR-080 SF-4 (`C3Z3zn`): one 2-line item; its red stop button ends the focus.
+        if let focus = environment.superFocus.focus {
+            let item = NSMenuItem()
+            let view = NSHostingView(rootView: SuperFocusMenuItemView(focus: focus) { [weak self, weak menu] in
+                menu?.cancelTracking()
+                self?.environment.superFocus.end(.stopped)
+            }.environmentObject(environment.superFocus.clock))
+            view.frame = CGRect(origin: .zero, size: CGSize(width: 250, height: view.fittingSize.height))
+            item.view = view
+            menu.addItem(item)
             menu.addItem(.separator())
         }
         action(menu, rail.isVisible ? "Hide Rail" : "Show Rail", #selector(toggleRail))
@@ -69,12 +104,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         // MBR-03: read from the config files every time the menu opens (never cached).
         environment.integrations.refresh()
         var anyInstalled = false
-        for provider in AgentProvider.allCases {
+        for provider in ProviderID.allCases {
             let status = environment.integrations.status(provider)
             anyInstalled = anyInstalled || status != .notInstalled
-            if provider == .codex, status == .installed, environment.integrations.codexAwaitingApproval {
+            if status == .installed, environment.integrations.awaitingApproval.contains(provider) {
                 // U05 4k (T-STB-06): Codex ignores the hooks until they are approved there.
-                let item = action(menu, "Codex: Approve hooks in Codex…", #selector(openIntegrations))
+                let item = action(menu, "\(provider.displayName): Approve hooks in \(provider.displayName)…", #selector(openIntegrations))
                 item.image = Self.dotImage(NSColor(red: 0xD9 / 255, green: 0x9A / 255, blue: 0x06 / 255, alpha: 1))
                 continue
             }
@@ -120,7 +155,30 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openHub() { environment.terminal.openHub() }
 
+    @objc private func installRailUpdate() { environment.terminal.update.install() }
+
+    /// R-RUP-1..4: offer (+ the failure reason after a failed install), or "Updating Rail…"; nothing without an offer.
+    private func addUpdateItems(_ menu: NSMenu) {
+        let state = environment.terminal.update.state
+        switch state.menuItem {
+        case .none:
+            return
+        case .offer(let version):
+            let item = action(menu, "Update Rail to \(version)…", #selector(installRailUpdate))
+            item.image = Self.dotImage(NSColor(KitTokens.stateWorking))
+            if let reason = state.failureReason { info(menu, reason) }
+        case .installing:
+            let item = NSMenuItem(title: "Updating Rail…", action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            item.view = UpdatingMenuItemView()
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+    }
+
     @objc private func showAbout() { AboutPanel.show(website: RailBranding.website) }
+
+    @objc private func showWelcome() { environment.welcome.show() }
 
     @objc private func toggleRail() {
         let show = !rail.isVisible
@@ -155,6 +213,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openIntegrations() { integrationsWindow.show() }
+
+    #if DEBUG
+    func showIntegrations() { integrationsWindow.show() }
+
+    /// The status item button (icon + update dot) as a PNG, for design checks.
+    func writeStatusItemSnapshot(to url: URL) {
+        guard let button = statusItem.button else { return }
+        button.layoutSubtreeIfNeeded()
+        guard let rep = button.bitmapImageRepForCachingDisplay(in: button.bounds) else { return }
+        button.cacheDisplay(in: button.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        AppLog.write("snapshot written \(url.lastPathComponent)")
+    }
+    #endif
 
     @objc private func openWorkspaceDownload() { NSWorkspace.shared.open(RailBranding.download) }
 
@@ -206,6 +278,52 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 }
 
+/// R-RUP-1: 7 pt `state-working` dot at the top-right of the menu bar icon. Drawn, so it follows light / dark.
+private final class StatusItemDot: NSView {
+    static let diameter: CGFloat = 7
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(KitTokens.stateWorking).setFill()
+        NSBezierPath(ovalIn: bounds).fill()
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+/// R-RUP-2: "Updating Rail…" with a spinner, dimmed. AppKit (threaded animation) so it spins while the menu tracks.
+private final class UpdatingMenuItemView: NSView {
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: 220, height: 22))
+        let spinner = NSProgressIndicator()
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.isIndeterminate = true
+        spinner.usesThreadedAnimation = true
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        spinner.startAnimation(nil)
+        let label = NSTextField(labelWithString: "Updating Rail…")
+        label.font = .menuFont(ofSize: 0)
+        label.textColor = .disabledControlTextColor
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(spinner)
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            spinner.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            spinner.centerYAnchor.constraint(equalTo: centerYAnchor),
+            spinner.widthAnchor.constraint(equalToConstant: 16),
+            spinner.heightAnchor.constraint(equalToConstant: 16),
+            label.leadingAnchor.constraint(equalTo: spinner.trailingAnchor, constant: 5),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -14),
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel("Updating Rail…")
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
 extension IntegrationStatus {
     /// U05 strings: "Claude Code: Installed" / "Not Installed" / "Needs Repair" / "Config Invalid".
     var menuTitle: String {
@@ -224,11 +342,3 @@ extension NSFont {
     }
 }
 
-extension AgentProvider {
-    var integrationName: String {
-        switch self {
-        case .claude: "Claude Code"
-        case .codex: "Codex"
-        }
-    }
-}

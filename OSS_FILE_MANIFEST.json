@@ -81,8 +81,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "8ca970ef55536188cc6373bb8fda6ed3faf9d11f6d2ca2531f9af71052db28dc",
-      "size": 22064,
+      "sha256": "25c1e21de5d06d96a0ca6d50e94c200c40a043d49108e59859191ea3972242d6",
+      "size": 22207,
       "mode": "100644"
     },
     {
@@ -99,7 +99,7 @@
     },
     {
       "path": "Resources/Info.plist",
-      "sha256": "593b98b8476ccceaf858169d1daf61c234a8fe04b3008c7fd398bedafbbaee90",
+      "sha256": "24a42f075e170aea92d048a1e08718b226e999f95efeaa21d4467337b0738544",
       "size": 1171,
       "mode": "100644"
     },

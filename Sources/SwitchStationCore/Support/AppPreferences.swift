@@ -46,6 +46,7 @@ public final class AppPreferences {
         static let railTopFraction = "railTopFraction"
         static let fullScreenRail = "fullScreenRail"
         static let welcomeShown = "welcomeShown"
+        static let showHubAttentionCount = "showHubAttentionCount"
         /// Keys any earlier Rail may have written: one of them present means the install predates U28.
         static let earlierInstallSignals: Set<String> = [
             railVisible, lastRailDisplayState, projectDirectOpen, keepRailOpenAfterSwitch, animateWorkingIndicator,
@@ -146,6 +147,12 @@ public final class AppPreferences {
     }
 
     /// POL-05 (ADR-008 Am. 1): summary counts above the project dock. Default on.
+    /// R-APP-043 (`.pen` A4 / A5): the yellow waiting number on the Rail's Hub icon. Off by default.
+    public var showHubAttentionCount: Bool {
+        get { defaults.object(forKey: Key.showHubAttentionCount) as? Bool ?? false }
+        set { defaults.set(newValue, forKey: Key.showHubAttentionCount) }
+    }
+
     public var showProjectDockCounts: Bool {
         get { defaults.object(forKey: Key.showProjectDockCounts) as? Bool ?? true }
         set { defaults.set(newValue, forKey: Key.showProjectDockCounts) }

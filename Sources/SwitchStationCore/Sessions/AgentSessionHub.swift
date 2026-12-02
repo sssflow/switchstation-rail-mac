@@ -190,7 +190,26 @@ public final class AgentSessionHub {
         case .resume:
             guard caps.resume, let sid = record.providerSessionID else { return .failed(record.isOpen ? .stale : .unsupported("resume")) }
             return .resume(projectID: record.projectID, provider: record.provider, providerSessionID: sid)
+        case .stillWorking, .notWorking:
+            return .failed(.unsupported(request.action.rawValue))   // the Rail store keeps that state: `stillWorking(_:sessions:mark:)`
         }
+    }
+
+    /// Still Working from Workspace / a phone (R-APP-035, POL-04): the Rail session behind this registry session is
+    /// marked like the Rail's own menu item does (`mark` = `SessionStore.markStillWorking`, which re-checks Done / idle).
+    /// Also Mark Not Working (`mark` = `SessionStore.markNotWorking`, R-APP-035b).
+    public func stillWorking(_ request: ControlRequest, sessions: [String: AgentSession], mark: (String) -> Bool) -> ControlOutcome {
+        guard let record = registry.session(request.sessionID) else { return .failed(.sessionNotFound) }
+        guard record.isOpen else { return .failed(.stale) }
+        guard let rail = sessions.values.first(where: { id(provider: $0.provider, sessionID: $0.sourceSessionId) == request.sessionID }) else {
+            return .failed(.unsupported(request.action.rawValue))
+        }
+        return mark(rail.id) ? .applied : .failed(.unsupported(request.action.rawValue))
+    }
+
+    /// The Rail's Still Working mark, so clients can say "marked" and offer Mark not working (R-APP-035b).
+    public func marked(provider: ProviderID, sessionID: String, _ on: Bool) {
+        registry.setMarkedStillWorking(provider: AgentSessionFeed.provider(provider), providerSessionID: sessionID, on)
     }
 
     private func view(_ record: AgentSessionRecord, now: Date, dirs: inout [UUID: URL?]) -> AgentSessionView {

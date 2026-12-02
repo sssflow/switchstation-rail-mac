@@ -100,6 +100,8 @@ public struct SessionReducer: Sendable {
             session.updatedAt = now
         }
         if !midTurnRestart { session.waitingOnBackground = onBackground }
+        // A real turn or its end replaces a Still Working mark (R-APP-035b).
+        if !midTurnRestart, event.eventType == .promptSubmitted || session.state != .working { session.markedStillWorking = false }
         if !midTurnRestart {
             if event.eventType == .inputRequested { session.pendingInputKey = event.inputKey }
             else if session.state != .needsInput { session.pendingInputKey = nil }
@@ -122,7 +124,7 @@ public struct SessionReducer: Sendable {
 
         sessions[id] = session
         let changed = before.state != session.state || before.cwd != session.cwd || before.projectKey != session.projectKey
-            || before.waitingOnBackground != session.waitingOnBackground
+            || before.waitingOnBackground != session.waitingOnBackground || before.markedStillWorking != session.markedStillWorking
             || before.label != session.label || before.binding?.capturedAt != session.binding?.capturedAt
         return changed ? .updated : .unchanged
     }
@@ -151,9 +153,23 @@ public struct SessionReducer: Sendable {
     public func markStillWorking(_ id: String, in sessions: inout [String: AgentSession], now: Date) -> Bool {
         guard var s = sessions[id], RailPresentation.canMarkStillWorking(s) else { return false }
         s.state = .working
+        s.markedStillWorking = true
         s.waitingOnBackground = false
         s.updatedAt = now
         sessions[id] = s
         return true
     }
+
+    /// Mark Not Working (R-APP-035b): undo a Still Working mark - WORKING (marked) → NEEDS_FEEDBACK. A session working
+    /// for real is never touched.
+    @discardableResult
+    public func markNotWorking(_ id: String, in sessions: inout [String: AgentSession], now: Date) -> Bool {
+        guard var s = sessions[id], RailPresentation.canMarkNotWorking(s) else { return false }
+        s.state = .needsFeedback
+        s.markedStillWorking = false
+        s.updatedAt = now
+        sessions[id] = s
+        return true
+    }
+
 }

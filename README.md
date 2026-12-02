@@ -35,10 +35,15 @@
 
 **Keep your terminal. Keep your IDE. Stop babysitting your agents.**
 
-SwitchStation Rail puts a thin rail at the edge of your screen. It shows which of your AI agent sessions are
-working, which ones are done, and which one is waiting for you. It works with Claude Code, Codex and Antigravity
-today, and is built to support any agent that reports what it is doing. Click a session and the Rail brings its window
-to the front, in the app it runs in: a terminal app, VS Code, Cursor or another editor.
+SwitchStation Rail is a free, open source menu bar app for macOS that shows which Claude Code or Codex session
+is waiting for your input, which one is done and which one is still working. It puts a thin rail at the edge of
+your screen and lists the agent sessions you run, in Terminal, iTerm2, Ghostty, Warp, VS Code, Cursor or
+Antigravity. When a session needs you or finishes, you can get a banner or a spoken alert. Click the session and
+the Rail brings its window to the front, in the app it runs in.
+
+It works with Claude Code and the OpenAI Codex CLI (full support) and Antigravity (partial support: working and
+done, no Waiting for you), and is built to support any agent that reports what it is doing. It runs on macOS 14
+or later; official builds are for Apple silicon.
 
 The Rail is not an IDE or a terminal. It watches your agents where you already run them.
 
@@ -261,6 +266,31 @@ Every detail, with the files involved: [PRIVACY.md](PRIVACY.md).
 ## FAQ
 
 <details>
+<summary><strong>I run several Claude Code sessions. How do I see which one is waiting for me?</strong></summary>
+
+Look at the Rail. Each session reports its own state through its hooks, so the one that asks for permission
+turns **Waiting for you** and moves to the top of the list, with its project and the app it runs in. The
+collapsed Rail shows how many sessions are waiting, done and working. Click the session to bring its window to
+the front. This works the same for Codex sessions, and for sessions spread across different terminals and
+editors.
+</details>
+
+<details>
+<summary><strong>Claude Code already has notifications and agent view. Why use the Rail?</strong></summary>
+
+They solve part of the problem, and the Rail works alongside them. By default, Claude Code sends a desktop
+notification in Ghostty, Kitty and iTerm2, at most a silent bell in Apple Terminal, and nothing in other
+terminals such as Warp or the VS Code integrated terminal unless you add a hook or turn on the terminal bell.
+Agent view (a research preview) lists background sessions; interactive sessions open in other terminals do not
+appear until you background them. (Source:
+[terminal configuration](https://code.claude.com/docs/en/terminal-config) and
+[agent view](https://code.claude.com/docs/en/agent-view) in the Claude Code docs, checked 2026-12-01.)
+
+The Rail lists your interactive sessions in every supported terminal and editor, puts Codex and Antigravity
+sessions on the same list, and takes you to the right window in one click.
+</details>
+
+<details>
 <summary><strong>How do I get a notification when Claude Code is done?</strong></summary>
 
 Install the Claude Code integration from the Rail's Integrations window. When Claude Code finishes a turn, its
@@ -291,6 +321,21 @@ sorted by state or grouped by project, and one click raises its window. A guide:
 Yes. Install the Codex integration from the same window. It adds the hooks to `~/.codex/hooks.json`; then run
 `codex`, type `/hooks` and approve them. Codex sessions get the same states, banners and spoken alerts as Claude
 Code sessions.
+
+Codex's own `notify` setting runs a program only when a turn completes (`agent-turn-complete`), so it does not
+tell you when Codex waits for an approval
+([Codex docs](https://learn.chatgpt.com/docs/config-file/config-advanced), checked 2026-12-01). The Rail
+uses the Codex PermissionRequest hook too, so a Codex session that waits for approval shows **Waiting for you**.
+</details>
+
+<details>
+<summary><strong>Which Macs does it run on?</strong></summary>
+
+macOS 14 (Sonoma) or later. The official builds on
+[GitHub Releases](https://github.com/sssflow/switchstation-releases/releases/latest) are for Apple silicon,
+signed by SSS Flow and notarized by Apple. You can also build it from source with Swift 6, see
+[Build from source](#build-from-source). More about the Rail:
+[switchstation.sssflow.com/rail](https://switchstation.sssflow.com/rail?utm_source=github&utm_medium=readme&utm_campaign=rail-oss&utm_content=faq).
 </details>
 
 <details>

@@ -83,6 +83,14 @@ public struct AgentSessionRegistry: Sendable {
 
     // MARK: fold
 
+    /// The Rail's Still Working mark for a session (R-APP-035b). Returns the id when it changed.
+    @discardableResult
+    public mutating func setMarkedStillWorking(provider p: AgentSessionProvider, providerSessionID psid: String, _ on: Bool) -> SwitchStationSessionID? {
+        guard let id = index[Self.key(p, psid)], runtime[id, default: .init()].markedStillWorking != on else { return nil }
+        runtime[id, default: .init()].markedStillWorking = on
+        return id
+    }
+
     @discardableResult
     public mutating func apply(_ event: AgentSessionEvent) -> SwitchStationSessionID? {
         switch event {

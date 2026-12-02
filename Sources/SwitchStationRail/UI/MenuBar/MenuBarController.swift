@@ -214,6 +214,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openIntegrations() { integrationsWindow.show() }
 
+    /// R-APP-043: the Rail's Set up tile opens the same window as the menu item.
+    func openIntegrationsWindow() { integrationsWindow.show() }
+
     #if DEBUG
     func showIntegrations() { integrationsWindow.show() }
 

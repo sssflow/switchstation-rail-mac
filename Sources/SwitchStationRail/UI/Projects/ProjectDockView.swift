@@ -10,7 +10,13 @@ struct ProjectDockView: View {
     let hub: HubEntryState?
     let actions: RailActions
     @ObservedObject var layout: RailLayoutModel
+    /// R-APP-043 (`.pen` A1): no agent connected yet.
+    var setUp = false
+    /// R-APP-043 (`.pen` A2 / A3): "Hide inactive projects" is on, and how many projects that leaves out.
+    var shortRail = false
+    var hiddenCount = 0
     @Environment(\.superFocusMute) private var superFocus
+    @State private var hovering = false
 
     private var pinned: [Project] { projects.filter(\.pinned) }
     private var unpinned: [Project] { projects.filter { !$0.pinned } }
@@ -57,6 +63,7 @@ struct ProjectDockView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Expand Attention Rail")
+                    if setUp { SetUpTile(width: RailTokens.projectDockWidth, open: actions.openIntegrations) }
                     if let hub { HubDockIcon(state: hub, open: actions.openHub) }
                     if !projects.isEmpty { DockDivider() }
                 }
@@ -67,8 +74,13 @@ struct ProjectDockView: View {
                 }
                 .scrollIndicators(.never)
                 .frame(height: layout.dockScrollHeight)
+                // `.pen` A2 / A3: a thin handle while the pointer is on the Rail, or while projects are hidden.
+                if hovering || (shortRail && hiddenCount > 0) {
+                    ShortRailHandle(short: shortRail, hidden: hiddenCount, toggle: actions.toggleHideInactive)
+                }
             }
         }
+        .onHover { hovering = $0 }
         .padding(.top, RailTokens.dockTopPadding)
         .padding(.bottom, RailTokens.dockBottomPadding)
         .frame(width: RailTokens.projectDockWidth)
@@ -155,14 +167,16 @@ private struct DockIcon<G: Gesture>: View {
     @Environment(\.superFocusMute) private var superFocus
     @State private var hovered = false
 
+    @Environment(\.popUp) private var popUp
     private var isActive: Bool { project.isActive(focus) }
     private var muted: Bool { superFocus.mutes(projectKey: project.key) }
     private var focused: Bool { superFocus.isFocused(projectKey: project.key) }
     private var tooltip: String {
+        let popsUp = popUp.on(project.key) ? "\nPops up when needed" : ""
         if project.isBackground, let terminal = project.terminal {
-            return "\(project.name)\nRunning in background · \(terminal.terminalCount) terminal\(terminal.terminalCount == 1 ? "" : "s")"
+            return "\(project.name)\nRunning in background · \(terminal.terminalCount) terminal\(terminal.terminalCount == 1 ? "" : "s")" + popsUp
         }
-        return project.name
+        return project.name + popsUp
     }
     /// ADR-070 R-LIFE-1 (`kFflZ`): open 100% · background 70% + ▶ · not running 40%.
     private var stateOpacity: Double {
@@ -186,6 +200,10 @@ private struct DockIcon<G: Gesture>: View {
             }
             ProjectIconView(source: icons.source(for: project), size: 28)
                 .offset(x: 8, y: 6)
+            if popUp.marks(project.key) {
+                // ADR-087 `.pen` B1 V4: the Pop Up arc inside the icon's top-left corner.
+                PopUpMark(source: icons.source(for: project), size: 28).offset(x: 8, y: 6)
+            }
             if let badge = project.badgeState {
                 Circle()
                     .fill(RailTokens.stateColor(badge))
@@ -298,5 +316,33 @@ private struct DockDivider: View {
         Rectangle().fill(RailTokens.surfaceBorder).frame(height: 1)
             .padding(.vertical, 4).padding(.horizontal, 10)
             .frame(width: RailTokens.projectDockWidth)
+    }
+}
+
+/// R-APP-043 (`.pen` A2 / A3): the short-Rail handle at the dock's bottom. Full Rail: a thin pill with a chevron up
+/// ("Show active projects only"); short Rail: "+N" with a chevron down. Flips "Hide inactive projects".
+private struct ShortRailHandle: View {
+    let short: Bool
+    let hidden: Int
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 2) {
+                Image(systemName: short ? "chevron.down" : "chevron.up").font(.system(size: 7, weight: .bold))
+                if short && hidden > 0 { Text("+\(hidden)").font(.system(size: 9, weight: .bold)) }
+            }
+            .foregroundStyle(RailTokens.textSecondary)
+            .frame(width: short && hidden > 0 ? 34 : 26, height: short && hidden > 0 ? 16 : 9)
+            .background(Capsule().fill(RailTokens.surfaceHover))
+            .overlay(Capsule().strokeBorder(RailTokens.surfaceBorder, lineWidth: 1))
+            .frame(width: RailTokens.projectDockWidth, height: 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .railTooltip(short ? "\(hidden) project\(hidden == 1 ? "" : "s") hidden: no running session. Click to show all."
+                           : "Show active projects only. Hides projects with no running session; click again to show all.")
+        .help(short ? "Show all projects" : "Show active projects only")
+        .accessibilityLabel(short ? "Show all projects, \(hidden) hidden" : "Show active projects only")
     }
 }

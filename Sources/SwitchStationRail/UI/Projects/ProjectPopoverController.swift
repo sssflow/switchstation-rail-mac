@@ -101,7 +101,7 @@ final class ProjectPopoverController {
                 self.onSwitch(id)
             },
             markDone: { [weak self] id in self?.environment.store.markDone(id) },
-            markStillWorking: { [weak self] id in self?.environment.store.markStillWorking(id) },
+            markStillWorking: { [weak self] id in self?.environment.store.toggleStillWorking(id) },
             remove: { [weak self] id in self?.environment.store.remove(id) },
             togglePin: { [weak self] key in
                 guard let settings = self?.environment.projectSettings else { return }

@@ -49,8 +49,8 @@ struct SessionRowView: View {
         .contextMenu {
             Button(RailPresentation.markReviewedTitle) { actions.markDone(session.id) }
                 .disabled(!RailPresentation.canMarkReviewed(session))
-            Button(RailPresentation.stillWorkingTitle) { actions.markStillWorking(session.id) }
-                .disabled(!RailPresentation.canMarkStillWorking(session))
+            Button(RailPresentation.canMarkNotWorking(session) ? RailPresentation.notWorkingTitle : RailPresentation.stillWorkingTitle) { actions.markStillWorking(session.id) }
+                .disabled(!RailPresentation.canMarkStillWorking(session) && !RailPresentation.canMarkNotWorking(session))
             Button("Remove Session") { actions.remove(session.id) }
         }
     }

@@ -54,11 +54,30 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
                                                              windowActive: windowActive)
         // ADR-080 Am. 1 (SF-9): in Super Focus the focused project's session comes forward instead of a banner.
         let now = Date()
-        let decision = SuperFocusBringForward.decide(
-            kind: NotificationPolicy.kind(for: transition), channels: settings.channels,
+        let kind = NotificationPolicy.kind(for: transition)
+        let hasWindow = session.binding != nil || actions.hostsInWorkspace(session.id)
+        var decision = SuperFocusBringForward.decide(
+            kind: kind, channels: settings.channels,
             enabled: settings.superFocusBringForward, focusedProject: superFocus.isActive,
-            hasWindow: session.binding != nil || actions.hostsInWorkspace(session.id), windowActive: windowActive,
+            hasWindow: hasWindow, windowActive: windowActive,
             lastBroughtForward: superFocus.lastBroughtForward, now: now)
+        // ADR-087 Pop Up When Needed: same rules for a chosen project, only when no Super Focus runs (a focus decides first).
+        var popUp = false
+        if decision == .announceAsUsual, !superFocus.isActive,
+           PopUpWhenNeeded.applies(mode: settings.popUpMode, projectKey: superFocus.projectKey(session), chosen: settings.popUpProjects) {
+            decision = SuperFocusBringForward.decide(kind: kind, channels: settings.channels, enabled: true, focusedProject: true,
+                                                     hasWindow: hasWindow, windowActive: windowActive,
+                                                     lastBroughtForward: superFocus.lastBroughtForward, now: now)
+            popUp = decision != .announceAsUsual
+        }
+        if popUp, decision == .bringForward, let kind, Self.keyboardBusy {
+            // ADR-087 §4: never while the owner types - wait for a quiet keyboard, else a banner.
+            announcements.removeAll { $0.channel == .banner }
+            superFocus.lastBroughtForward = now
+            popUpWhenQuiet(session.id, kind: kind, since: now)
+            decision = .speakOnly
+            AppLog.write("notify s=\(SessionTag.short(session.id)) pop up waits for a quiet keyboard")
+        }
         switch decision {
         case .announceAsUsual:
             break
@@ -69,11 +88,11 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             } else {
                 superFocus.lastBroughtForward = now
                 announcements.removeAll { $0.channel == .banner }
-                AppLog.write("notify s=\(SessionTag.short(session.id)) brought forward (super focus) \(result)")
+                AppLog.write("notify s=\(SessionTag.short(session.id)) brought forward (\(popUp ? "pop up" : "super focus")) \(result)")
             }
         case .speakOnly:
             announcements.removeAll { $0.channel == .banner }
-            AppLog.write("notify s=\(SessionTag.short(session.id)) speak only (super focus, quiet window)")
+            AppLog.write("notify s=\(SessionTag.short(session.id)) speak only (\(popUp ? "pop up" : "super focus"))")
         }
         if windowActive {
             AppLog.write("notify s=\(SessionTag.short(session.id)) suppressed (window active)")
@@ -84,6 +103,35 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             case .voice: speech.speak(settings.spokenText(announcement.kind, label: session.label))
             }
             AppLog.write("notify s=\(SessionTag.short(session.id)) \(announcement.kind.rawValue) → \(announcement.channel.rawValue)")
+        }
+    }
+
+    // MARK: Pop Up When Needed (ADR-087 §4)
+
+    /// A key went down in the last `typingQuiet` seconds (no permission, no key content).
+    private static var keyboardBusy: Bool {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < PopUpWhenNeeded.typingQuiet
+    }
+
+    /// Brings the session forward once the keyboard has been quiet; past `maxWait` (or if the switch fails) a banner.
+    private func popUpWhenQuiet(_ id: String, kind: AnnouncementKind, since start: Date) {
+        Task { @MainActor [weak self] in
+            while Self.keyboardBusy, Date().timeIntervalSince(start) < PopUpWhenNeeded.maxWait {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            guard let self, let session = self.actions.session(id) else { return }
+            if Self.keyboardBusy {
+                self.postBanner(kind, for: session)
+                AppLog.write("notify s=\(SessionTag.short(id)) pop up gave up (typing) → banner")
+                return
+            }
+            let result = self.actions.switchTo(id)
+            if result == .noBinding || result.isFailure {
+                self.postBanner(kind, for: session)
+                AppLog.write("notify s=\(SessionTag.short(id)) pop up failed (\(result)) → banner")
+            } else {
+                AppLog.write("notify s=\(SessionTag.short(id)) brought forward (pop up, after typing) \(result)")
+            }
         }
     }
 

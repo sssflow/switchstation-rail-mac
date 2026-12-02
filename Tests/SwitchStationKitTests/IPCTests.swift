@@ -221,5 +221,7 @@ private extension Result {
         let ask = CoreToTerminal.installRailUpdate(version: "1.0.2")
         #expect(try JSONDecoder().decode(IPCEnvelope<CoreToTerminal>.self, from: JSONEncoder().encode(IPCEnvelope(ask))).message == ask)
         #expect(LocalProtocol.capabilities.contains("app.update.v1"))
+        #expect(LocalProtocol.capabilities.contains("control.stillWorking.v1"))
+        #expect(LocalProtocol.capabilities.contains("control.notWorking.v1"))
     }
 }

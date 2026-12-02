@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             rail.map { RailBand(visible: $0.isVisible, collapsedWidth: Double($0.collapsedWidth)) }
         }
         menuBar = MenuBarController(environment: environment, rail: rail, trackingAvailable: trackingAvailable)
+        rail.openIntegrations = { [weak self] in self?.menuBar?.openIntegrationsWindow() }
         if environment.preferences.railVisible { rail.show() }
         // U28 R-WEL-2: the Welcome opens once, after Move to Applications and the normal setup above.
         environment.welcome.showIfFirstLaunch()

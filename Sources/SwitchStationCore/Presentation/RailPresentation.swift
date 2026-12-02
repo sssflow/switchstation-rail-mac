@@ -89,7 +89,13 @@ public enum RailPresentation {
     }
 
     /// Context-menu action that turns DONE back into WORKING until the next Stop (U03 R12, POL-04).
-    public static let stillWorkingTitle = "Still Working"
+    public static let stillWorkingTitle = "Mark Still Working"   // owner 2026-12-01 (R-APP-035): the phone says the same
+    /// Undo for a session marked Still Working (`.pen` S2, R-APP-035b).
+    public static let notWorkingTitle = "Mark Not Working"
+
+    public static func canMarkNotWorking(_ session: AgentSession) -> Bool {
+        session.state == .working && session.markedStillWorking
+    }
 
     public static func issueText(_ issue: BindingIssue) -> String {
         switch issue {

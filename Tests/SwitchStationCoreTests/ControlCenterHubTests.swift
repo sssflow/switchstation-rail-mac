@@ -45,6 +45,46 @@ struct ControlCenterHubTests {
         #expect(s.terminalID == column && s.projectID == project)
     }
 
+    /// R-APP-035: Still Working from Workspace / a phone marks the Rail session, only when Done / idle.
+    @Test func stillWorkingMarksTheRailSession() throws {
+        let h = try hub()
+        let id = start(h)
+        let store = SessionStore(reducer: SessionReducer(labelDeriver: Fixture.noGit))
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .sessionStart, sessionId: "c-1", cwd: "/tmp", timestamp: Date(), startSource: "startup"))
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .stop, sessionId: "c-1", cwd: "/tmp", timestamp: Date()))
+        let req = ControlRequest(sessionID: id, action: .stillWorking)
+        #expect(h.handle(req) == .failed(.unsupported("stillWorking")))
+        #expect(h.stillWorking(req, sessions: store.sessions) { store.markStillWorking($0) } == .applied)
+        #expect(store.sessions.values.first?.state == .working)
+        // Already working: nothing to mark.
+        #expect(h.stillWorking(req, sessions: store.sessions) { store.markStillWorking($0) } == .failed(.unsupported("stillWorking")))
+        #expect(h.stillWorking(ControlRequest(sessionID: SwitchStationSessionID(), action: .stillWorking), sessions: store.sessions) { _ in true }
+                == .failed(.sessionNotFound))
+    }
+
+    /// R-APP-035b: the mark reaches clients, Mark Not Working undoes it, a real turn clears it.
+    @Test func notWorkingUndoesTheMark() throws {
+        let h = try hub()
+        let id = start(h)
+        let store = SessionStore(reducer: SessionReducer(labelDeriver: Fixture.noGit))
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .sessionStart, sessionId: "c-1", cwd: "/tmp", timestamp: Date(), startSource: "startup"))
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .stop, sessionId: "c-1", cwd: "/tmp", timestamp: Date()))
+        let undo = ControlRequest(sessionID: id, action: .notWorking)
+        #expect(h.stillWorking(undo, sessions: store.sessions) { store.markNotWorking($0) } == .failed(.unsupported("notWorking")))   // not marked
+        #expect(store.toggleStillWorking("claude:c-1"))
+        let marked = try #require(store.sessions["claude:c-1"])
+        #expect(marked.state == .working && marked.markedStillWorking)
+        h.marked(provider: .claude, sessionID: "c-1", true)
+        #expect(h.controlSessions().first { $0.id == id }?.markedStillWorking == true)
+        #expect(h.stillWorking(undo, sessions: store.sessions) { store.markNotWorking($0) } == .applied)
+        #expect(store.sessions["claude:c-1"]?.state == .needsFeedback && store.sessions["claude:c-1"]?.markedStillWorking == false)
+        // A real prompt replaces the mark.
+        _ = store.markStillWorking("claude:c-1")
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .promptSubmitted, sessionId: "c-1", cwd: "/tmp", timestamp: Date()))
+        #expect(store.sessions["claude:c-1"]?.state == .working && store.sessions["claude:c-1"]?.markedStillWorking == false)
+        #expect(!store.markNotWorking("claude:c-1"))
+    }
+
     @Test func actionsAnswerDeterministically() throws {
         let h = try hub(harness: (#"{"v":1,"ts":"2026-11-17T10:00:00+00:00","event":"onboard_completed"}"#, nil))
         let id = start(h)

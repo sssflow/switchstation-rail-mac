@@ -353,6 +353,39 @@ struct ProjectTests {
 
     // MARK: preferences (U08 AC-1, U06 AC-3, U09 AC-3, U10 AC-3/4)
 
+    /// R-APP-043: the Hub's waiting number is off until turned on; Set up shows while no integration is in place.
+    @Test @MainActor func hubCountOffByDefaultAndSetUpRule() {
+        let defaults = UserDefaults(suiteName: "ar-test-\(UUID().uuidString)")!
+        let first = NotificationSettings(preferences: AppPreferences(defaults: defaults))
+        #expect(!first.showHubAttentionCount)
+        first.showHubAttentionCount = true
+        #expect(NotificationSettings(preferences: AppPreferences(defaults: defaults)).showHubAttentionCount)
+        #expect(IntegrationSetup.needsSetup([]))
+        #expect(IntegrationSetup.needsSetup([.notInstalled, .configInvalid]))
+        #expect(!IntegrationSetup.needsSetup([.notInstalled, .installed]))
+        #expect(!IntegrationSetup.needsSetup([.needsRepair]))
+    }
+
+    /// ADR-087: Chosen by default with nothing chosen; All pops every project but marks none; Off pops none.
+    @Test @MainActor func popUpModesAndChosenProjects() {
+        let defaults = UserDefaults(suiteName: "ar-test-\(UUID().uuidString)")!
+        let settings = NotificationSettings(preferences: AppPreferences(defaults: defaults))
+        #expect(settings.popUpMode == .chosen && settings.popUpProjects.isEmpty)
+        settings.togglePopUp("/p/a")
+        #expect(settings.popsUp("/p/a"))
+        let again = NotificationSettings(preferences: AppPreferences(defaults: defaults))
+        #expect(again.popUpProjects == ["/p/a"])
+        again.togglePopUp("/p/a")
+        #expect(!again.popsUp("/p/a"))
+        #expect(PopUpWhenNeeded.applies(mode: .chosen, projectKey: "/p/a", chosen: ["/p/a"]))
+        #expect(!PopUpWhenNeeded.applies(mode: .chosen, projectKey: "/p/b", chosen: ["/p/a"]))
+        #expect(PopUpWhenNeeded.applies(mode: .all, projectKey: "/p/b", chosen: []))
+        #expect(!PopUpWhenNeeded.applies(mode: .all, projectKey: nil, chosen: []))
+        #expect(!PopUpWhenNeeded.applies(mode: .off, projectKey: "/p/a", chosen: ["/p/a"]))
+        #expect(PopUpWhenNeeded.showsMark(mode: .chosen, projectKey: "/p/a", chosen: ["/p/a"]))
+        #expect(!PopUpWhenNeeded.showsMark(mode: .all, projectKey: "/p/a", chosen: ["/p/a"]))
+    }
+
     @Test @MainActor func settingsPersistAcrossInstances() {
         let defaults = UserDefaults(suiteName: "ar-test-\(UUID().uuidString)")!
         let first = ProjectSettings(preferences: AppPreferences(defaults: defaults))

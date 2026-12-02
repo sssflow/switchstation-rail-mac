@@ -54,6 +54,21 @@ public final class SessionStore: ObservableObject {
         return true
     }
 
+    @discardableResult
+    public func markNotWorking(_ id: String) -> Bool {
+        var copy = sessions
+        guard reducer.markNotWorking(id, in: &copy, now: clock()) else { return false }
+        sessions = copy
+        return true
+    }
+
+    /// The Rail menu item: Mark Not Working on a marked session, else Mark Still Working (`.pen` S2).
+    @discardableResult
+    public func toggleStillWorking(_ id: String) -> Bool {
+        guard let s = sessions[id] else { return false }
+        return RailPresentation.canMarkNotWorking(s) ? markNotWorking(id) : markStillWorking(id)
+    }
+
     /// Drag-to-reorder (POL-03). `group` = ids of one visible group (a state section or a project's
     /// sessions) in display order. The group's existing ranks are reused in the new order, so other
     /// groups keep their relative positions. Unknown id or id outside the group → no change.

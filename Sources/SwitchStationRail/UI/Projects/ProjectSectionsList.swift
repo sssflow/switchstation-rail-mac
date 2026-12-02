@@ -75,6 +75,7 @@ private struct ProjectHeaderRow: View {
     let actions: ProjectActions
     @EnvironmentObject private var icons: ProjectIconStore
     @Environment(\.activeFocus) private var focus
+    @Environment(\.popUp) private var popUp
     @State private var hovered = false
 
     private var isActive: Bool { project.isActive(focus) }
@@ -91,6 +92,14 @@ private struct ProjectHeaderRow: View {
                 Image(systemName: "pin")
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(RailTokens.textTertiary)
+            }
+            if popUp.marks(project.key) {
+                // ADR-087 `.pen` B3: "Pops up" after the name, only with Chosen projects.
+                Text("Pops up")
+                    .font(RailTokens.font(10, .semibold))
+                    .foregroundStyle(RailTokens.textSecondary)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(RailTokens.surfaceBorder, lineWidth: 1))
             }
             Spacer(minLength: 0)
             if !project.isRunning {
@@ -140,6 +149,7 @@ struct ProjectContextMenu: View {
     let project: Project
     let actions: ProjectActions
     @Environment(\.superFocusMute) private var superFocusMute
+    @Environment(\.popUp) private var popUp
 
     var body: some View {
         // POL-08: session actions - directly for one session, one submenu per session otherwise.
@@ -182,6 +192,11 @@ struct ProjectContextMenu: View {
                     Label("Super Focus", systemImage: "scope")
                 }
             }
+            // ADR-087 `.pen` B2: right under Super Focus. With All projects every project pops up: checked, not a choice.
+            Button { actions.togglePopUp(key) } label: {
+                Label(popUp.on(key) ? "✓ Pop Up When Needed" : "Pop Up When Needed", systemImage: "rectangle.portrait.and.arrow.forward")
+            }
+            .disabled(popUp.mode == .all)
             Divider()
             // ADR-070 R-LIFE-3 / R-LIFE-4 (`Udx9A`).
             if project.terminal != nil, let stop = actions.stopProject {
@@ -203,7 +218,7 @@ struct ProjectContextMenu: View {
     @ViewBuilder private func sessionItems(_ session: AgentSession) -> some View {
         Button(RailPresentation.markReviewedTitle) { actions.markReviewed(session.id) }
             .disabled(!RailPresentation.canMarkReviewed(session))
-        Button(RailPresentation.stillWorkingTitle) { actions.markStillWorking(session.id) }
-            .disabled(!RailPresentation.canMarkStillWorking(session))
+        Button(RailPresentation.canMarkNotWorking(session) ? RailPresentation.notWorkingTitle : RailPresentation.stillWorkingTitle) { actions.markStillWorking(session.id) }
+            .disabled(!RailPresentation.canMarkStillWorking(session) && !RailPresentation.canMarkNotWorking(session))
     }
 }

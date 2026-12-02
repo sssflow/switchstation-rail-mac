@@ -84,6 +84,8 @@ public struct AgentSessionRuntime: Equatable, Sendable {
     public var attention: Attention = .idle
     public var processAlive = false
     public var terminalAttached = false
+    /// Working only because the owner marked it Still Working (Rail POL-04); the next Stop or prompt clears it.
+    public var markedStillWorking = false
     public init() {}
 }
 

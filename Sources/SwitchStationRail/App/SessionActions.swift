@@ -17,6 +17,9 @@ final class SessionActions {
         self.switcher = switcher
     }
 
+    /// The session as the store has it now (ADR-087: a pop up that waited for the keyboard re-reads it).
+    func session(_ id: String) -> AgentSession? { store.sessions[id] }
+
     @discardableResult
     /// The session runs in a Workspace column the Rail knows (a window it can bring forward without AX).
     func hostsInWorkspace(_ id: String) -> Bool { terminal?.bindings[id] != nil }

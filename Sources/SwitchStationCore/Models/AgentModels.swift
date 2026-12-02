@@ -64,6 +64,9 @@ public struct AgentSession: Identifiable, Sendable {
     public var manualRank: Int
     /// DONE while background tasks the agent started are still running (ADR-009 Am. 1, BG-04).
     public var waitingOnBackground = false
+    /// WORKING only because the owner marked it Still Working (POL-04, R-APP-035b): the next Stop or prompt clears
+    /// it, Mark Not Working turns it back to DONE.
+    public var markedStillWorking = false
     /// `inputKey` of the PermissionRequest the session is waiting on (NEEDS_INPUT only, ADR-006 Am. 3).
     public var pendingInputKey: String?
 

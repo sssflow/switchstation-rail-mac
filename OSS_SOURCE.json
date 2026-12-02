@@ -1,7 +1,7 @@
 {
   "export_schema": "switchstation.oss-export/1",
-  "rail_source_commit": "bd5c0919942159a838a76c308c088b386eae5c16",
-  "kit_source_commit": "d7fce7cc9112a95a65bffb6d5cad5d21a4bfaa23",
+  "rail_source_commit": "caeb1c81dd39aa6ba847b367e24eb76d03410319",
+  "kit_source_commit": "94f619dd24bf8e9bf6c2e0d720704b1f8f908b73",
   "exporter_version": "1.3.0",
   "local_protocol": {
     "current": 2,
@@ -12,10 +12,12 @@
       "mission.badge.v1",
       "control.session.v1",
       "hub.v1",
-      "app.update.v1"
+      "app.update.v1",
+      "control.stillWorking.v1",
+      "control.notWorking.v1"
     ]
   },
-  "exported_at": "2026-11-30T10:06:39Z",
+  "exported_at": "2026-12-02T04:59:09Z",
   "source_manifest_sha256": "6fe06e915755e0fbbd8702ad934ef7f6b94de3f05e98bfed9f35cf5f89813418",
-  "tree_sha256": "915385eab3e7950fd96a39515fa313d7a193ee18c0343fcb3a8c846b82f4b04f"
+  "tree_sha256": "9a33fc5f0a90bd6aa2bee30a176805cb8904d2287962ed9867e678b709d296f6"
 }

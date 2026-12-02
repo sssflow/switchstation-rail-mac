@@ -33,7 +33,8 @@ public struct AgentSessionView: Equatable, Sendable {
         ControlSession(id: record.id, projectID: record.projectID, provider: record.provider, attention: runtime.attention,
                        open: record.isOpen, terminalID: record.terminalRuntimeID, startedAt: record.createdAt,
                        lastSeenAt: record.lastSeenAt, mission: record.missionBinding, lifecycle: lifecycle,
-                       capabilities: capabilities, providerSessionID: record.providerSessionID)
+                       capabilities: capabilities, providerSessionID: record.providerSessionID,
+                       markedStillWorking: runtime.markedStillWorking ? true : nil)
     }
 }
 
@@ -52,11 +53,14 @@ public struct ControlSession: Codable, Hashable, Sendable, Identifiable {
     public var capabilities: SessionCapabilities
     /// For Resume only (Workspace types `claude --resume <id>`); never shown.
     public var providerSessionID: String?
+    /// Working only because it was marked Still Working (R-APP-035b): clients offer Mark not working. Optional so
+    /// an older Rail / Workspace decodes and omits it.
+    public var markedStillWorking: Bool?
 
     public init(id: SwitchStationSessionID, projectID: UUID, provider: AgentSessionProvider,
                 attention: AgentSessionRuntime.Attention, open: Bool, terminalID: UUID?, startedAt: Date, lastSeenAt: Date,
                 mission: MissionBinding?, lifecycle: HarnessLifecycle?, capabilities: SessionCapabilities,
-                providerSessionID: String? = nil) {
+                providerSessionID: String? = nil, markedStillWorking: Bool? = nil) {
         self.id = id
         self.projectID = projectID
         self.provider = provider
@@ -69,6 +73,7 @@ public struct ControlSession: Codable, Hashable, Sendable, Identifiable {
         self.lifecycle = lifecycle
         self.capabilities = capabilities
         self.providerSessionID = providerSessionID
+        self.markedStillWorking = markedStillWorking
     }
 }
 
@@ -92,6 +97,11 @@ extension ControlSession {
 /// column the Core confirms (privacy §4, T-PRM).
 public enum ControlAction: String, Codable, Hashable, Sendable {
     case focus, sendPrompt, endSession, compact, resume
+    /// Still Working (Rail POL-04, R-APP-035): a Done / idle session turns green until its next Stop. Sent only to a
+    /// Rail that lists `control.stillWorking.v1` (an older Rail cannot decode it).
+    case stillWorking
+    /// Undo a Still Working mark: back to Done at once (R-APP-035b). Only to a Rail listing `control.notWorking.v1`.
+    case notWorking
 }
 
 public struct ControlRequest: Codable, Hashable, Sendable {
@@ -114,6 +124,8 @@ public enum ControlOutcome: Codable, Hashable, Sendable {
     case queued(projectID: UUID, terminalID: UUID)
     /// Resume an ended session: open the project and type the provider's resume command.
     case resume(projectID: UUID, provider: AgentSessionProvider, providerSessionID: String)
+    /// Done by the Core itself, nothing for the client to type (Still Working). Only answers `stillWorking`.
+    case applied
     case failed(ControlError)
 }
 

@@ -121,7 +121,17 @@ final class AppEnvironment {
             controlPublisher.schedule()
         }
         terminal.controlSessions = { [hub] in hub.controlSessions() }
-        terminal.onControl = { [hub] in hub.handle($0) }
+        terminal.onControl = { [hub, store, terminal] request in
+            guard request.action == .stillWorking || request.action == .notWorking else { return hub.handle(request) }
+            let outcome = hub.stillWorking(request, sessions: store.sessions) {
+                request.action == .stillWorking ? store.markStillWorking($0) : store.markNotWorking($0)
+            }
+            AppLog.write("control \(request.action.rawValue) s=\(request.sessionID.description.prefix(8)) → \(outcome == .applied ? "applied" : "refused")")
+            // The new state goes out before the result: a phone that refreshes on "done" must already see it working
+            // (owner 2026-12-02: it took several taps, the first answer raced the 0.3 s publish).
+            if outcome == .applied { terminal.publishControlSessions() }
+            return outcome
+        }
         hub.log = { AppLog.write($0) }
         func projectID(railID: String, ref: TerminalRef?, fallbackRoot: String?) -> UUID {
             let root = store.sessions[railID]?.scopeRoot ?? fallbackRoot
@@ -129,7 +139,10 @@ final class AppEnvironment {
                                               registered: root.flatMap { registry.resolve(cwd: $0)?.id }, root: root)
         }
         attentionObserver = store.$sessions.sink { [hub] sessions in
-            for s in sessions.values { hub.attention(provider: s.provider, sessionID: s.sourceSessionId, state: s.state) }
+            for s in sessions.values {
+                hub.attention(provider: s.provider, sessionID: s.sourceSessionId, state: s.state)
+                hub.marked(provider: s.provider, sessionID: s.sourceSessionId, s.markedStillWorking)
+            }
             controlPublisher.schedule()
         }
         dispatcher.onApplied = { [hub, terminal, store] event, agent in

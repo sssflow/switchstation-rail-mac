@@ -18,6 +18,10 @@ struct RailActions {
     var openHub: () -> Void = {}
     /// ADR-080: the countdown, the expanded strip and the menu bar end Super Focus.
     var endSuperFocus: () -> Void = {}
+    /// R-APP-043 (`.pen` A1): the Set up tile opens Integrations.
+    var openIntegrations: () -> Void = {}
+    /// R-APP-043 (`.pen` A2 / A3): the handle at the dock's bottom flips "Hide inactive projects".
+    var toggleHideInactive: () -> Void = {}
 }
 
 /// The Rail's Hub entry when it is shown (U06 R-HUB-D1, U08 R-HUB-E1): active while the Hub window is key.
@@ -52,6 +56,8 @@ struct ProjectActions {
     /// ADR-080 SF-1: start Super Focus on the project for N minutes; end the running one.
     var superFocus: (Project, Int) -> Void = { _, _ in }
     var endSuperFocus: () -> Void = {}
+    /// ADR-087 (`.pen` B2): the project menu's Pop Up When Needed switch.
+    var togglePopUp: (String) -> Void = { _ in }
 }
 
 /// Rail presentation state owned by `RailPanelController`.
@@ -100,9 +106,10 @@ struct RailRootView: View {
     @ObservedObject var settings: ProjectSettings
     @ObservedObject var focus: FocusTracker
     let icons: ProjectIconStore
-    let notifications: NotificationSettings
+    @ObservedObject var notifications: NotificationSettings
     let permission: NotificationPermissionService
     @ObservedObject var terminal: TerminalBridge
+    @ObservedObject var integrations: IntegrationService
     @ObservedObject var superFocus: SuperFocusController
     var actions: RailActions
     /// R-APP-012: hover reports for the Rail's own icon tooltip.
@@ -118,7 +125,8 @@ struct RailRootView: View {
         Group {
             switch (settings.displayMode, layout.expanded) {
             case (.state, false):
-                CollapsedRailView(content: counts, expand: actions.expand, endSuperFocus: actions.endSuperFocus)
+                CollapsedRailView(content: counts, expand: actions.expand, endSuperFocus: actions.endSuperFocus,
+                                  setUp: needsSetup ? actions.openIntegrations : nil)
             case (.state, true):
                 ExpandedRailView(mode: .state, accessibilityTrusted: accessibility.isTrusted, actions: actions,
                                  layout: layout, update: terminal.update) {
@@ -128,7 +136,8 @@ struct RailRootView: View {
             case (.project, false):
                 // POL-05: the summary counts can be hidden in Project view.
                 ProjectDockView(counts: settings.showProjectDockCounts ? counts : .neutralHandle, projects: projects,
-                                hub: hubEntry, actions: actions, layout: layout)
+                                hub: hubEntry, actions: actions, layout: layout, setUp: needsSetup,
+                                shortRail: settings.hideInactiveProjects, hiddenCount: hiddenProjectCount(shown: projects.count))
             case (.project, true):
                 ExpandedRailView(mode: .project, accessibilityTrusted: accessibility.isTrusted, actions: actions,
                                  layout: layout, update: terminal.update) {
@@ -145,6 +154,7 @@ struct RailRootView: View {
         .environment(\.missionBadges, terminal.missionBadges)
         .environment(\.railTooltip, tooltip)
         .environment(\.superFocusMute, mute)
+        .environment(\.popUp, PopUpState(mode: notifications.popUpMode, chosen: notifications.popUpProjects))
         .environmentObject(superFocus.clock)
         .fixedSize()
         // The panel is sized from this measurement of the rendered content (no off-screen copy,
@@ -158,7 +168,18 @@ extension RailRootView {
     /// T-HUB-07: first item of the Projects area, only when Workspace is installed.
     var hubEntry: HubEntryState? {
         HubEntryRules.showsOnRail(workspaceInstalled: terminal.isInstalled, displayMode: settings.displayMode)
-            ? HubEntryState(isActive: terminal.hubIsKey, attention: terminal.attentionCount) : nil
+            ? HubEntryState(isActive: terminal.hubIsKey, attention: notifications.showHubAttentionCount ? terminal.attentionCount : 0) : nil
+    }
+
+    /// R-APP-043 (`.pen` A1): no agent integration installed yet.
+    var needsSetup: Bool { IntegrationSetup.needsSetup(Array(integrations.statuses.values)) }
+
+    /// Projects the short Rail leaves out (`.pen` A3: "+N" on the handle).
+    func hiddenProjectCount(shown: Int) -> Int {
+        guard settings.hideInactiveProjects else { return 0 }
+        let all = ProjectGrouping.projects(sessions: store.visibleSessions.values, pinned: settings.railPinned,
+                                           terminals: terminal.presence, names: settings.projectNames)
+        return max(0, all.count - shown)
     }
 
     /// ADR-080: which project is focused and which sessions are muted, recomputed only when sessions or the focus change.

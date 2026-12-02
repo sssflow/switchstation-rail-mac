@@ -93,6 +93,8 @@ final class RailPanel: NSPanel {
 final class RailPanelController {
     private let panel = RailPanel()
     private var hosting: NSHostingController<RailRootView>!
+    /// R-APP-043: the Set up tile opens Integrations (the menu bar owns that window; set by the app delegate).
+    var openIntegrations: () -> Void = {}
     private let layout = RailLayoutModel()
     private let environment: AppEnvironment
     private var cancellables: Set<AnyCancellable> = []
@@ -137,6 +139,7 @@ final class RailPanelController {
                                 icons: environment.icons, notifications: environment.notificationSettings,
                                 permission: environment.notificationPermission,
                                 terminal: environment.terminal,
+                                integrations: environment.integrations,
                                 superFocus: environment.superFocus,
                                 actions: RailActions(expand: {}, collapse: {}, switchTo: { _ in },
                                                      move: { _, _, _ in }, markDone: { _ in }, markStillWorking: { _ in },
@@ -284,7 +287,7 @@ final class RailPanelController {
             switchTo: { [weak self] id in self?.switchToSession(id) },
             move: { [weak self] id, index, group in self?.environment.store.move(id, to: index, in: group) },
             markDone: { [weak self] id in self?.environment.store.markDone(id) },
-            markStillWorking: { [weak self] id in self?.environment.store.markStillWorking(id) },
+            markStillWorking: { [weak self] id in self?.environment.store.toggleStillWorking(id) },
             remove: { [weak self] id in self?.environment.store.remove(id) },
             openAccessibilitySettings: { [weak self] in self?.environment.accessibility.requestAccess() },
             setDisplayMode: { [weak self] mode in self?.setDisplayMode(mode) },
@@ -306,7 +309,7 @@ final class RailPanelController {
                 openWith: { [weak self] key, choice in self?.popover.close(); ExternalHosts.open(key, with: choice) },
                 openWithOther: { [weak self] key in self?.popover.close(); ExternalHosts.openWithOtherApp(key) },
                 markReviewed: { [weak self] id in self?.environment.store.markDone(id) },
-                markStillWorking: { [weak self] id in self?.environment.store.markStillWorking(id) },
+                markStillWorking: { [weak self] id in self?.environment.store.toggleStillWorking(id) },
                 removeSession: { [weak self] id in self?.environment.store.remove(id) },
                 stopProject: environment.terminal.isInstalled ? { [weak self] project in self?.confirmStop(project) } : nil,
                 setInactive: { [weak self] key in
@@ -318,10 +321,21 @@ final class RailPanelController {
                     self?.superFocusPanel.close()
                     self?.environment.superFocus.start(project, minutes: minutes)
                 },
-                endSuperFocus: { [weak self] in self?.environment.superFocus.end(.stopped) }
+                endSuperFocus: { [weak self] in self?.environment.superFocus.end(.stopped) },
+                togglePopUp: { [weak self] key in
+                    guard let settings = self?.environment.notificationSettings else { return }
+                    settings.togglePopUp(key)
+                    // Choosing a project while Pop Up is Off means the owner wants it: Chosen projects.
+                    if settings.popsUp(key), settings.popUpMode == .off { settings.popUpMode = .chosen }
+                }
             ),
             openHub: { [weak self] in self?.openHub() },
-            endSuperFocus: { [weak self] in self?.environment.superFocus.end(.stopped) }
+            endSuperFocus: { [weak self] in self?.environment.superFocus.end(.stopped) },
+            openIntegrations: { [weak self] in self?.openIntegrations() },
+            toggleHideInactive: { [weak self] in
+                guard let settings = self?.environment.projectSettings else { return }
+                settings.hideInactiveProjects.toggle()
+            }
         )
     }
 

@@ -193,6 +193,22 @@ private struct SettingsView: View {
                     Toggle("", isOn: $notifications.voiceEnabled).toggleStyle(.switch).labelsHidden()
                 }
                 Rectangle().fill(RailTokens.surfaceBorder).frame(height: 1)
+                // R-APP-043 (`.pen` A5): the Hub's yellow number, off by default.
+                row("Show waiting count on Hub",
+                    "The yellow number on the Hub icon of the Rail. Off: no number there; the counts at the top of the Rail still show what waits.") {
+                    Toggle("", isOn: $notifications.showHubAttentionCount).toggleStyle(.switch).labelsHidden()
+                }
+                Rectangle().fill(RailTokens.surfaceBorder).frame(height: 1)
+                // ADR-087 (`.pen` B4 / B5): Off / Chosen projects / All projects; All asks first.
+                row("Pop up when needed", help: { popUpHelp }) {
+                    Picker("", selection: popUpBinding) {
+                        Text("Off").tag(PopUpMode.off)
+                        Text("Chosen").tag(PopUpMode.chosen)
+                        Text("All").tag(PopUpMode.all)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
+                Rectangle().fill(RailTokens.surfaceBorder).frame(height: 1)
                 // ADR-010 Am. 1: the event checkboxes drive banner and voice alike.
                 Text("Notify and speak when")
                     .font(RailTokens.font(RailTokens.fsMeta, .semibold))
@@ -226,8 +242,33 @@ private struct SettingsView: View {
         }
     }
 
+    /// ADR-087: what it does, and which projects are chosen.
+    private var popUpHelp: Text {
+        let n = notifications.popUpProjects.count
+        let which: String = switch notifications.popUpMode {
+        case .off: "Off."
+        case .all: "Every project."
+        case .chosen: n == 0 ? "No project chosen yet: right-click a project › Pop Up When Needed." : "\(n) project\(n == 1 ? "" : "s") chosen, from the project's right-click menu."
+        }
+        return Text("Brings the session's window to the front instead of a banner when an agent is done or waiting for you. Voice still speaks. Never while you type. " + which)
+    }
+
+    /// Choosing All asks first (`.pen` B5): windows would come to the front often.
+    private var popUpBinding: Binding<PopUpMode> {
+        Binding(get: { notifications.popUpMode }, set: { mode in
+            guard mode == .all, notifications.popUpMode != .all else { notifications.popUpMode = mode; return }
+            let alert = NSAlert()
+            alert.messageText = "Pop up for all projects?"
+            alert.informativeText = "Every time any agent is done or waiting for you, its window comes to the front. With several projects running that is often. Not recommended: choose the projects that matter instead."
+            alert.addButton(withTitle: "Use All Projects")
+            alert.addButton(withTitle: "Keep Chosen")
+            if alert.runModal() == .alertFirstButtonReturn { notifications.popUpMode = .all }
+        })
+    }
+
     /// U10 R10: "Banner when an agent is done." or the permission warning with its link.
-    @ViewBuilder private var bannerHelp: some View {
+    @ViewBuilder
+    private var bannerHelp: some View {
         if notifications.bannerNotificationsEnabled, permission.isAvailable, permission.status != .authorized {
             HStack(spacing: 4) {
                 Text("Permission required ·").foregroundStyle(RailTokens.stateWarning)

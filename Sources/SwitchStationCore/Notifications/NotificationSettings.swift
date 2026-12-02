@@ -25,6 +25,21 @@ public final class NotificationSettings: ObservableObject {
     @Published public var waitingSpokenText: String {
         didSet { preferences.waitingSpokenText = waitingSpokenText }
     }
+    /// Settings › NOTIFICATIONS › Show waiting count on Hub (R-APP-043, off by default).
+    @Published public var showHubAttentionCount: Bool {
+        didSet { preferences.showHubAttentionCount = showHubAttentionCount }
+    }
+    /// ADR-087: Off / Chosen projects / All projects, and the chosen project keys.
+    @Published public var popUpMode: PopUpMode {
+        didSet { preferences.popUpMode = popUpMode }
+    }
+    @Published public private(set) var popUpProjects: [String] {
+        didSet { preferences.popUpProjects = popUpProjects }
+    }
+    public func popsUp(_ key: String) -> Bool { popUpProjects.contains(key) }
+    public func togglePopUp(_ key: String) {
+        if let i = popUpProjects.firstIndex(of: key) { popUpProjects.remove(at: i) } else { popUpProjects.append(key) }
+    }
     /// Settings › SUPER FOCUS (ADR-080 Am. 1).
     @Published public var superFocusBringForward: Bool {
         didSet { preferences.superFocusBringForward = superFocusBringForward }
@@ -39,6 +54,9 @@ public final class NotificationSettings: ObservableObject {
         doneSpokenText = preferences.doneSpokenText
         waitingSpokenText = preferences.waitingSpokenText
         superFocusBringForward = preferences.superFocusBringForward
+        showHubAttentionCount = preferences.showHubAttentionCount
+        popUpMode = preferences.popUpMode
+        popUpProjects = preferences.popUpProjects
     }
 
     public var channels: NotificationChannels {

@@ -9,6 +9,14 @@ public enum IntegrationStatus: String, Equatable, Sendable {
     case configInvalid
 }
 
+/// R-APP-043 (`.pen` A1): the Rail shows Set up while no agent integration is in place. One that needs repair still
+/// counts: it is installed and has its own warning in Integrations.
+public enum IntegrationSetup {
+    public static func needsSetup(_ statuses: [IntegrationStatus]) -> Bool {
+        !statuses.contains { $0 == .installed || $0 == .needsRepair }
+    }
+}
+
 public enum IntegrationError: Error, Equatable, Sendable {
     /// The config exists but is not a JSON object we understand - nothing is written (Tech §29).
     case configInvalid(path: String)

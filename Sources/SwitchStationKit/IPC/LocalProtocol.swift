@@ -15,6 +15,10 @@ public enum LocalProtocol {
         // ADR-085 (Batch 136): Workspace tells the Rail about a newer Rail and installs it when the Rail asks.
         // Sent only to a peer that lists it: an older peer would reject the new messages as malformed.
         "app.update.v1",
+        // R-APP-035: `ControlAction.stillWorking` / `ControlOutcome.applied`, sent only to a peer that lists it.
+        "control.stillWorking.v1",
+        // R-APP-035b: `ControlAction.notWorking` and `ControlSession.markedStillWorking`.
+        "control.notWorking.v1",
     ]
 
     public enum Product: String, Codable, Sendable { case rail, workspace }

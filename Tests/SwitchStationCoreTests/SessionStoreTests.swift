@@ -91,7 +91,7 @@ struct SessionStoreTests {
         #expect(store.sessions[id]?.state == .working)
         store.apply(Fixture.event(.stop))
         #expect(store.sessions[id]?.state == .needsFeedback)
-        #expect(RailPresentation.stillWorkingTitle == "Still Working")
+        #expect(RailPresentation.stillWorkingTitle == "Mark Still Working")
     }
 
     @Test func reorderedSlots() {

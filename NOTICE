@@ -6,7 +6,8 @@ It has no third-party package dependencies.
 
 The names "SwitchStation", "SwitchStation Rail", "SwitchStation Workspace" and
 "SwitchStation Remote", the app icon, menu bar icons and family icon in
-Resources/, and the app icon in docs/images/logo.png are trademarks of SSS Flow.
+Resources/, and the app icons in docs/images/ (logo.png, icon-workspace.png,
+icon-remote.png) are trademarks of SSS Flow.
 They are not licensed under the Apache License; see TRADEMARKS.md.
 
 This repository is generated from SSS Flow's source by an exporter. The source

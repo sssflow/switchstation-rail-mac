@@ -29,7 +29,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero.jpg">
-    <img src="docs/images/hero.gif" width="880" alt="Illustration with sample projects: the Rail sits at the right edge of the screen as a thin strip of counts, then opens into a list of Claude Code and Codex sessions grouped by state">
+    <img src="docs/images/hero.gif" width="880" alt="Illustration with sample projects: the collapsed Rail at the right edge shows counts and project icons, a notification says video-editor is waiting, the pointer clicks it and its window comes to the front; then the expanded Rail lists the sessions by state and a click on video-editor brings back its window">
   </picture>
 </p>
 
@@ -388,7 +388,22 @@ SwitchStation entries and keeps a backup of each file. Then quit the Rail and mo
 ## Part of SwitchStation
 
 SwitchStation Rail is part of SwitchStation by SSS Flow, a project control layer for AI work. The Rail works on
-its own, and you do not need anything else to use it.
+its own, and you do not need anything else to use it. If you want more, two other apps work with it:
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://switchstation.sssflow.com/?utm_source=github&utm_medium=readme&utm_campaign=rail-oss&utm_content=workspace#workspace"><img src="docs/images/icon-workspace.png" width="56" height="56" alt="SwitchStation Workspace app icon"></a><br>
+      <b><a href="https://switchstation.sssflow.com/?utm_source=github&utm_medium=readme&utm_campaign=rail-oss&utm_content=workspace#workspace">SwitchStation Workspace</a></b><br>
+      One window per project for its terminals, files and prompts. The Rail brings you straight to the right terminal. Mac, free to start.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://apps.apple.com/app/switchstation-remote/id6841246235"><img src="docs/images/icon-remote.png" width="56" height="56" alt="SwitchStation Remote app icon"></a><br>
+      <b><a href="https://switchstation.sssflow.com/?utm_source=github&utm_medium=readme&utm_campaign=rail-oss&utm_content=remote#remote">SwitchStation Remote</a></b><br>
+      See and answer your agents from your iPhone or iPad. Free on the <a href="https://apps.apple.com/app/switchstation-remote/id6841246235">App Store</a>; needs Workspace on your Mac. Android is in beta.
+    </td>
+  </tr>
+</table>
 
 [SwitchStation Workspace](https://switchstation.sssflow.com/?utm_source=github&utm_medium=readme&utm_campaign=rail-oss&utm_content=workspace#workspace)
 is a separate, commercial app: a workspace for projects, terminals and prompts. It is not part of this

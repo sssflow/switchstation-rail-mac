@@ -14,6 +14,8 @@ license says the same).
   - `Resources/MenuBarIcon@2x.png`
   - `Resources/FamilyRemote.png`
   - `docs/images/logo.png`
+  - `docs/images/icon-workspace.png`
+  - `docs/images/icon-remote.png`
 
 ## Building it yourself
 

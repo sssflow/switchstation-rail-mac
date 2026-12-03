@@ -63,8 +63,8 @@
     },
     {
       "path": "NOTICE",
-      "sha256": "b3eadca54998c3ed23d9b1e676ed8bde90d3406d7517b0b53ab4b525792bce30",
-      "size": 609,
+      "sha256": "2999d733e6cce78409e280c56f6add45e133a70c5ec85e569e6690a3a6284b2c",
+      "size": 650,
       "mode": "100644"
     },
     {
@@ -81,8 +81,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "658f85c832a5bd81dfc01179b4d066673813ea4ffa9ff008ede52e30c0024145",
-      "size": 25027,
+      "sha256": "59eb84924dae6896d11c64c4b4c87f216cbb8afdb3b0a8413d6bb6abc4cf9ad7",
+      "size": 26455,
       "mode": "100644"
     },
     {
@@ -933,8 +933,8 @@
     },
     {
       "path": "TRADEMARKS.md",
-      "sha256": "943dfa55330885a668b013a468aebaab16431924d13548661af5bb8e7736f321",
-      "size": 1987,
+      "sha256": "7e80f601ee531e1ad997651bd5474626d9c1a5feb1c141007ece0b81b0c36b21",
+      "size": 2058,
       "mode": "100644"
     },
     {
@@ -1275,14 +1275,26 @@
     },
     {
       "path": "docs/images/hero.gif",
-      "sha256": "dc50f222cad34e69828740b83af64593e311c9988483bcab665164538fe6c6f1",
-      "size": 1197977,
+      "sha256": "e966e420dc74696083b553204318e5c50feaf9c7c43e3998a12dbc1f42775c8a",
+      "size": 1667232,
       "mode": "100644"
     },
     {
       "path": "docs/images/hero.jpg",
-      "sha256": "cfe0d5d84f205924517bceefe984688bdf7e404de6e26c421b397f3e6de6359b",
-      "size": 110529,
+      "sha256": "895d58a16d807422c24e24556ef49543fa2fccce9fed7641cc8950d7252141cd",
+      "size": 52846,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/images/icon-remote.png",
+      "sha256": "44508d73c861139815cba5be8172333931dfae228545c3845a571b4aa73c0487",
+      "size": 11010,
+      "mode": "100644"
+    },
+    {
+      "path": "docs/images/icon-workspace.png",
+      "sha256": "7450388e61840c2b67a41ff4438342702c2047664cea55b4bfe7d4db1ada276a",
+      "size": 10317,
       "mode": "100644"
     },
     {

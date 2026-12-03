@@ -130,8 +130,9 @@ thin strip at the edge of your screen, and an expanded list.
 
 - **Pin to Rail.** Pin the projects you use most so they stay on the Rail, even with no session running.
   **Unpin from Rail** removes them. Drag projects in the dock, or sessions in the list, to put them in your order.
-- **Mark Reviewed / Still Working.** Right-click a Done session: Mark Reviewed sets it back to idle, Still Working
-  keeps it working until its next Stop.
+- **Mark Reviewed / Still Working.** Right-click a Done session: Mark Reviewed sets it back to idle, Mark Still
+  Working keeps it working until its next Stop (for an agent waiting on a background task), and Mark Not Working
+  undoes that.
 - **Open in… / Reveal in Finder.** Open a project folder in one of your editors, or show it in Finder, from the
   project's menu.
 - **Banners and spoken alerts.** When a session is done or waiting for you, get a notification, a short phrase
@@ -140,6 +141,8 @@ thin strip at the edge of your screen, and an expanded list.
 - **Super Focus.** Temporarily route your attention to one project for 15 to 60 minutes. Other projects keep
   running and the Rail keeps tracking them, but their banners and spoken alerts wait. When the focused project
   needs you, its window can come to the front by itself. At the end, a short recap shows what happened elsewhere.
+- **Pop Up When Needed.** For the projects you choose, a session that is done or waiting for you comes to the
+  front by itself instead of a banner, once your keyboard has been quiet for a moment.
 - **Stays out of the way.** The Rail can hide over videos and other full-screen apps.
 - **Light and dark.** It follows your macOS appearance.
 

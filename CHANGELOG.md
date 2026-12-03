@@ -3,6 +3,25 @@
 All notable changes to SwitchStation Rail are listed here. Versions follow the app version shown in
 Settings > About.
 
+## 1.0.5
+
+2026-12-04
+
+- Pop Up When Needed: for a project you choose, a session that is done or waiting for you comes to the front
+  instead of a banner, once you stop typing. Gentler than Super Focus.
+- Mark Still Working keeps the mark until the agent's next Stop; the new Mark Not Working undoes it.
+- Mark Reviewed, Mark Still Working and Mark Not Working can also come from SwitchStation Workspace and its phone
+  app, SwitchStation Remote.
+- A Set up tile shows while no agent is connected yet; it opens Integrations.
+- The collapsed Rail handle shows only active projects, with +N for the rest.
+
+## 1.0.4
+
+2026-11-30
+
+- About: Get the Guide links the website's Guide section.
+- Check for Updates always opens the download page.
+
 ## 1.0.3 (first public source release)
 
 2026-11-30

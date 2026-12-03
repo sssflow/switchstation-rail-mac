@@ -122,9 +122,14 @@ final class AppEnvironment {
         }
         terminal.controlSessions = { [hub] in hub.controlSessions() }
         terminal.onControl = { [hub, store, terminal] request in
-            guard request.action == .stillWorking || request.action == .notWorking else { return hub.handle(request) }
+            let marks: [ControlAction] = [.stillWorking, .notWorking, .reviewed]
+            guard marks.contains(request.action) else { return hub.handle(request) }
             let outcome = hub.stillWorking(request, sessions: store.sessions) {
-                request.action == .stillWorking ? store.markStillWorking($0) : store.markNotWorking($0)
+                switch request.action {
+                case .stillWorking: store.markStillWorking($0)
+                case .notWorking: store.markNotWorking($0)
+                default: store.markDone($0)   // .reviewed: like the Rail's own Mark Reviewed (R-MOB-69)
+                }
             }
             AppLog.write("control \(request.action.rawValue) s=\(request.sessionID.description.prefix(8)) → \(outcome == .applied ? "applied" : "refused")")
             // The new state goes out before the result: a phone that refreshes on "done" must already see it working

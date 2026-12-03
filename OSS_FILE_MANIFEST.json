@@ -39,8 +39,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "c643bc0c024e3e7456db66c19c58a4a0febc7065c63e5e47dd7c0c2ab2b4c8ea",
-      "size": 2038,
+      "sha256": "2d5595eecdfb25bff0ee8fd57f14cf40b9e0a03470f4aeaff11cbec87e2e6781",
+      "size": 2774,
       "mode": "100644"
     },
     {
@@ -81,8 +81,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "59eb84924dae6896d11c64c4b4c87f216cbb8afdb3b0a8413d6bb6abc4cf9ad7",
-      "size": 26455,
+      "sha256": "cf5a7c42b5e2d023dc47567892ac56977a126fc6aa9fe7973389348f12bba50c",
+      "size": 26737,
       "mode": "100644"
     },
     {
@@ -99,7 +99,7 @@
     },
     {
       "path": "Resources/Info.plist",
-      "sha256": "24a42f075e170aea92d048a1e08718b226e999f95efeaa21d4467337b0738544",
+      "sha256": "973eef274f9f1291515025b14a8030345b2cc078b65570610c13370472dffdfd",
       "size": 1171,
       "mode": "100644"
     },
@@ -297,8 +297,8 @@
     },
     {
       "path": "Sources/SwitchStationCore/Sessions/AgentSessionHub.swift",
-      "sha256": "7d03b7a0f3ccbfa607622efbdb3690593f7bacace3c2e46db81af3f2f77cc2bd",
-      "size": 15574,
+      "sha256": "5be9eb1ecd97267b943752a39f964cbb6c273167250df421225e1f8a6084c9ef",
+      "size": 15709,
       "mode": "100644"
     },
     {
@@ -435,8 +435,8 @@
     },
     {
       "path": "Sources/SwitchStationKit/IPC/LocalProtocol.swift",
-      "sha256": "122bc503eacd82ee0adc936ec9fc619ce0f734519c76ec0a297c0bf82c409338",
-      "size": 4002,
+      "sha256": "48a39d522924f899ada5fcb1efa50abc2ae5bed89795c6605deabde33b109434",
+      "size": 4156,
       "mode": "100644"
     },
     {
@@ -519,8 +519,8 @@
     },
     {
       "path": "Sources/SwitchStationKit/Sessions/AgentSessionService.swift",
-      "sha256": "4b615752b70ff6f280436d59754ab538dc96bd3c849f1abacda1f0b689086c91",
-      "size": 11357,
+      "sha256": "05017f89d8dab2a1ea0f80b2bf9352e5bdbf7f254e1a1ceb9ce7129660f534ec",
+      "size": 11523,
       "mode": "100644"
     },
     {
@@ -555,8 +555,8 @@
     },
     {
       "path": "Sources/SwitchStationKit/Support/SwitchStationLinks.swift",
-      "sha256": "29d1ea7b59cc6bb6b4a556bb4ac37f8dcd0e2784235311ff48deb95e96ab1192",
-      "size": 853,
+      "sha256": "36a66d5478c895c392b139be929d30a03fb8425b55cc29c33e0b5eea333bab34",
+      "size": 949,
       "mode": "100644"
     },
     {
@@ -615,8 +615,8 @@
     },
     {
       "path": "Sources/SwitchStationRail/App/AppEnvironment.swift",
-      "sha256": "4bc8aa2e5e1ab25299cdc4591ecdb1871648a3e76b020b6d20c3233d5c9eaa8e",
-      "size": 11921,
+      "sha256": "4f2015196f8aa4fadfca2048cd8efbc1a49b60ef56d6035b2ba7b1bf985b7bc3",
+      "size": 12149,
       "mode": "100644"
     },
     {
@@ -999,8 +999,8 @@
     },
     {
       "path": "Tests/SwitchStationCoreTests/ControlCenterHubTests.swift",
-      "sha256": "65867d0e6169ce2e83e14312b22ec3af7c76958d0118eaad13e4084b303e1d45",
-      "size": 9866,
+      "sha256": "eff1fc72854005772a3d16d4dd3d62d00eb86fb0ab8d1964656bd8ddcb5918da",
+      "size": 11272,
       "mode": "100644"
     },
     {

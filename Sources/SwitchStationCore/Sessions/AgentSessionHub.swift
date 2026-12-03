@@ -190,14 +190,15 @@ public final class AgentSessionHub {
         case .resume:
             guard caps.resume, let sid = record.providerSessionID else { return .failed(record.isOpen ? .stale : .unsupported("resume")) }
             return .resume(projectID: record.projectID, provider: record.provider, providerSessionID: sid)
-        case .stillWorking, .notWorking:
+        case .stillWorking, .notWorking, .reviewed:
             return .failed(.unsupported(request.action.rawValue))   // the Rail store keeps that state: `stillWorking(_:sessions:mark:)`
         }
     }
 
     /// Still Working from Workspace / a phone (R-APP-035, POL-04): the Rail session behind this registry session is
     /// marked like the Rail's own menu item does (`mark` = `SessionStore.markStillWorking`, which re-checks Done / idle).
-    /// Also Mark Not Working (`mark` = `SessionStore.markNotWorking`, R-APP-035b).
+    /// Also Mark Not Working (`mark` = `SessionStore.markNotWorking`, R-APP-035b) and Mark Reviewed from a phone
+    /// (`mark` = `SessionStore.markDone`: Done → idle, nothing else; Batch 149, R-MOB-69).
     public func stillWorking(_ request: ControlRequest, sessions: [String: AgentSession], mark: (String) -> Bool) -> ControlOutcome {
         guard let record = registry.session(request.sessionID) else { return .failed(.sessionNotFound) }
         guard record.isOpen else { return .failed(.stale) }

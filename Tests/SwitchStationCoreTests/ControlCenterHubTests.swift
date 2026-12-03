@@ -85,6 +85,25 @@ struct ControlCenterHubTests {
         #expect(!store.markNotWorking("claude:c-1"))
     }
 
+    /// R-MOB-69: Mark Reviewed from Workspace / a phone, like the Rail's own item: Done → idle, nothing else.
+    @Test func reviewedMarksADoneSessionIdle() throws {
+        let h = try hub()
+        let id = start(h)
+        let store = SessionStore(reducer: SessionReducer(labelDeriver: Fixture.noGit))
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .sessionStart, sessionId: "c-1", cwd: "/tmp", timestamp: Date(), startSource: "startup"))
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .promptSubmitted, sessionId: "c-1", cwd: "/tmp", timestamp: Date()))
+        let req = ControlRequest(sessionID: id, action: .reviewed)
+        #expect(h.handle(req) == .failed(.unsupported("reviewed")))
+        // Working: no effect.
+        #expect(h.stillWorking(req, sessions: store.sessions) { store.markDone($0) } == .failed(.unsupported("reviewed")))
+        #expect(store.sessions["claude:c-1"]?.state == .working)
+        _ = store.apply(AgentEvent(provider: .claude, eventType: .stop, sessionId: "c-1", cwd: "/tmp", timestamp: Date()))
+        #expect(h.stillWorking(req, sessions: store.sessions) { store.markDone($0) } == .applied)
+        #expect(store.sessions["claude:c-1"]?.state == .idle)
+        // Already idle: nothing to mark.
+        #expect(h.stillWorking(req, sessions: store.sessions) { store.markDone($0) } == .failed(.unsupported("reviewed")))
+    }
+
     @Test func actionsAnswerDeterministically() throws {
         let h = try hub(harness: (#"{"v":1,"ts":"2026-11-17T10:00:00+00:00","event":"onboard_completed"}"#, nil))
         let id = start(h)

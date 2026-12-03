@@ -102,6 +102,9 @@ public enum ControlAction: String, Codable, Hashable, Sendable {
     case stillWorking
     /// Undo a Still Working mark: back to Done at once (R-APP-035b). Only to a Rail listing `control.notWorking.v1`.
     case notWorking
+    /// Mark Reviewed (Rail FR-009): a Done session seen, back to idle (Batch 149, R-MOB-69). Only to a Rail listing
+    /// `control.reviewed.v1`.
+    case reviewed
 }
 
 public struct ControlRequest: Codable, Hashable, Sendable {

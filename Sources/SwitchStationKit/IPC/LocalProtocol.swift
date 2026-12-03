@@ -19,6 +19,8 @@ public enum LocalProtocol {
         "control.stillWorking.v1",
         // R-APP-035b: `ControlAction.notWorking` and `ControlSession.markedStillWorking`.
         "control.notWorking.v1",
+        // Batch 149 (R-MOB-69): `ControlAction.reviewed` (Mark Reviewed from a phone), sent only to a peer that lists it.
+        "control.reviewed.v1",
     ]
 
     public enum Product: String, Codable, Sendable { case rail, workspace }

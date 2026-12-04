@@ -3,6 +3,13 @@
 All notable changes to SwitchStation Rail are listed here. Versions follow the app version shown in
 Settings > About.
 
+## 1.1.0
+
+2026-12-04
+
+- No changes to Rail itself. Rail and SwitchStation Workspace are released together and share one version number;
+  this release brings new features to Workspace and its phone app.
+
 ## 1.0.5
 
 2026-12-04

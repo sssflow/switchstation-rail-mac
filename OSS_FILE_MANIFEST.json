@@ -39,8 +39,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "2d5595eecdfb25bff0ee8fd57f14cf40b9e0a03470f4aeaff11cbec87e2e6781",
-      "size": 2774,
+      "sha256": "1849b42e98c5a3c105b1e2fb6b35acf776c6da07e8c815ea10205977d039d3b9",
+      "size": 2978,
       "mode": "100644"
     },
     {
@@ -99,7 +99,7 @@
     },
     {
       "path": "Resources/Info.plist",
-      "sha256": "973eef274f9f1291515025b14a8030345b2cc078b65570610c13370472dffdfd",
+      "sha256": "c9cb0be05b325f0b6bff36af0c0861aff8229e3e309c2ed83076de2bd8100e5e",
       "size": 1171,
       "mode": "100644"
     },
